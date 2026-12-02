@@ -15,13 +15,11 @@ def apply_payment(billing_id, paid, agency):
     billing = Billings.objects.select_for_update().get(id=billing_id, agency=agency)
     new_paid = Decimal(str(paid or 0))
     billing.paid = float(new_paid)
-    billing.bal = float(billing.bill or 0.0) + float(billing.b_cd or 0.0) - float(new_paid)
-    billing.status = "PAID" if billing.bal <= 0 else "PARTIAL"
-    billing.save()
+    billing.save(update_fields=['paid'])
+    billing.refresh_from_db(fields=["bal"])
     Payments.objects.create(
         user_id=billing.user_id, agency=agency,
-        bill=(billing.bill or 0) + (billing.b_cd or 0), paid=billing.paid, bal=billing.bal,
-        month=billing.billed_on
+        bill=(billing.bill or 0) + (billing.b_cd or 0) + (billing.penalty or 0), paid=billing.paid, bal=billing.bal
     )
     return billing
 @csrf_exempt
@@ -42,7 +40,6 @@ def update_paid(request):
             "id": billing.id,
             "paid": billing.paid,
             "bal": billing.bal,
-            "status": billing.status,
         })
     except Billings.DoesNotExist:
         return JsonResponse({"error": "Billing record not found"}, status=404)
@@ -76,11 +73,8 @@ def update_billing_penalty(request):
                 amount = abs(amount)
                 new_penalty = amount if action_type == "penalty" else -amount
             billing.penalty = new_penalty
-            paid = Decimal(str(billing.paid or 0))
-            total_due = Decimal(str(billing.bill or 0)) + Decimal(str(billing.b_cd or 0)) + new_penalty
-            billing.bal = float(total_due - paid)
-            billing.status = "PAID" if billing.bal <= 0 else "PARTIAL"
-            billing.save()
+            billing.save(update_fields=['penalty'])
+            billing.refresh_from_db(fields=["bal"])
         return JsonResponse({
             "message": "Penalty/discount updated successfully",
             "id": billing.id,
@@ -88,8 +82,7 @@ def update_billing_penalty(request):
             "bill": billing.bill,
             "b_cd": billing.b_cd,
             "paid": billing.paid,
-            "bal": billing.bal,
-            "status": billing.status
+            "bal": billing.bal
         })
     except Exception as e:
         return JsonResponse({"error": str(e)}, status=500)
@@ -106,7 +99,7 @@ def download_billings_template(request):
         row = 6
         for billing in billings_data:
             ws.cell(row=row, column=1).value = billing.user_id
-            ws.cell(row=row, column=2).value = billing.name
+            ws.cell(row=row, column=2).value = billing.sms_name
             ws.cell(row=row, column=3).value = billing.phone
             ws.cell(row=row, column=4).value = billing.units_used
             ws.cell(row=row, column=5).value = billing.rate
@@ -129,24 +122,8 @@ def download_billings_template(request):
         return response
     except Exception as e:
         return JsonResponse({"error": str(e)}, status=500)
-PENDING_BILLINGS_UPLOAD_DIR = os.path.join(settings.BASE_DIR, "temp_uploads", "billings")
-os.makedirs(PENDING_BILLINGS_UPLOAD_DIR, exist_ok=True)
-def _pending_upload_path(token, agency):
-    safe_token = "".join(ch for ch in str(token) if ch.isalnum())
-    return os.path.join(PENDING_BILLINGS_UPLOAD_DIR, f"{agency}_{safe_token}.xlsx")
-def _read_pending_billing_rows(path, start_row=6, id_col=1, paid_col=10):
-    wb = load_workbook(path, data_only=True)
-    ws = wb.active
-    rows = []
-    for row_num in range(start_row, ws.max_row + 1):
-        billing_id = ws.cell(row=row_num, column=id_col).value
-        paid = ws.cell(row=row_num, column=paid_col).value
-        if billing_id is None or paid is None:
-            continue
-        if isinstance(paid, str) and paid.strip() == "":
-            continue
-        rows.append((row_num, billing_id, paid))
-    return rows
+
+
 @csrf_exempt
 @agency_required
 def upload_billings_excel(request):
@@ -156,138 +133,29 @@ def upload_billings_excel(request):
         file = request.FILES.get("file")
         if not file:
             return JsonResponse({"error": "No file uploaded"}, status=400)
-        token = uuid.uuid4().hex
-        with open(_pending_upload_path(token, request.agency), "wb+") as dest:
-            for chunk in file.chunks():
-                dest.write(chunk)
-        return JsonResponse({
-            "message": "Sheet uploaded successfully. Click \"Extract Data\" to preview the changes.",
-            "token": token
-        })
-    except Exception as e:
-        return JsonResponse({"error": str(e)}, status=500)
-@csrf_exempt
-@agency_required
-def extract_billings_excel(request):
-    if request.method != "POST":
-        return JsonResponse({"error": "Invalid request"}, status=400)
-    try:
-        data = json.loads(request.body) if request.body else {}
-        token = data.get("token")
-        if not token:
-            return JsonResponse({"error": "Missing upload token"}, status=400)
-        saved_path = _pending_upload_path(token, request.agency)
-        if not os.path.exists(saved_path):
-            return JsonResponse({"error": "Upload not found or already processed. Please upload the sheet again."}, status=404)
-        try:
-            rows = _read_pending_billing_rows(saved_path)
-        except Exception as read_error:
-            return JsonResponse({"error": f"Could not read the Excel file: {read_error}"}, status=400)
-        preview = []
-        errors = []
-        for row_num, billing_id, paid in rows:
-            try:
-                billing = Billings.objects.filter(user_id=int(billing_id), agency=request.agency).first()
-                if not billing:
-                    errors.append(f"Row {row_num}: Billing ID {billing_id} not found")
-                    continue
-                new_paid = Decimal(str(paid))
-                penalty = Decimal(str(billing.penalty or 0))
-                total_due = Decimal(str(billing.bill or 0)) + Decimal(str(billing.b_cd or 0)) + penalty
-                new_bal = total_due - new_paid
-                new_status = "PAID" if new_bal <= 0 else "PARTIAL"
-                preview.append({
-                    "id": billing.user_id,
-                    "paid": float(new_paid),
-                    "bal": float(new_bal),
-                    "status": new_status
-                })
-            except Exception as row_error:
-                errors.append(f"Row {row_num}: {str(row_error)}")
-        if not preview:
-            return JsonResponse({
-                "error": "No valid rows could be extracted from this sheet (expected data in rows 6+, ID in column A, Paid in column J). Please check it and try again.",
-                "row_errors": errors[:10]
-            }, status=400)
-        return JsonResponse({
-            "message": f"Data extracted successfully — {len(preview)} record(s) ready for review. Nothing has been saved yet.",
-            "preview": preview,
-            "errors": errors[:10],
-            "token": token
-        })
-    except Exception as e:
-        return JsonResponse({"error": str(e)}, status=500)
-@csrf_exempt
-@agency_required
-def commit_billings_excel(request):
-    if request.method != "POST":
-        return JsonResponse({"error": "Invalid request"}, status=400)
-    try:
-        data = json.loads(request.body) if request.body else {}
-        token = data.get("token")
-        if not token:
-            return JsonResponse({"error": "Missing upload token"}, status=400)
-        saved_path = _pending_upload_path(token, request.agency)
-        if not os.path.exists(saved_path):
-            return JsonResponse({"error": "Upload not found or already processed. Please upload the sheet again."}, status=404)
-        try:
-            rows = _read_pending_billing_rows(saved_path)
-        except Exception as read_error:
-            return JsonResponse({"error": f"Could not read the Excel file: {read_error}"}, status=400)
-        updated = []
+        wb = load_workbook(file, data_only=True)
+        ws = wb.active
+        updated = 0
         errors = []
         with transaction.atomic():
-            for row_num, billing_id, paid in rows:
+            for row in range(6, ws.max_row + 1):
+                user_id = ws.cell(row, 1).value
+                paid = ws.cell(row, 10).value
+                if user_id is None or paid is None:
+                    continue
                 try:
-                    with transaction.atomic():
-                        billing = Billings.objects.select_for_update().get(user_id=int(billing_id), agency=request.agency)
-                        new_paid = Decimal(str(paid))
-                        penalty = Decimal(str(billing.penalty or 0))
-                        total_due = Decimal(str(billing.bill or 0)) + Decimal(str(billing.b_cd or 0)) + penalty
-                        billing.paid = float(new_paid)
-                        billing.bal = float(total_due - new_paid)
-                        billing.status = "PAID" if billing.bal <= 0 else "PARTIAL"
-                        billing.save()
-                        Payments.objects.create(
-                            user_id=billing.user_id, agency=request.agency,
-                            bill=(billing.bill or 0) + (billing.b_cd or 0), paid=billing.paid, bal=billing.bal,
-                            month=billing.billed_on
-                        )
-                        updated.append({
-                            "id": billing.user_id,
-                            "paid": billing.paid,
-                            "bal": billing.bal,
-                            "status": billing.status
-                        })
+                    paid = Decimal(str(paid))
+                    billing = Billings.objects.select_for_update().get(user_id=int(user_id), agency=request.agency)
+                    billing.paid = paid
+                    billing.save(update_fields=["paid"])
+                    updated += 1
                 except Exception as e:
-                    errors.append(f"Row {row_num}: {str(e)}")
-        try:
-            os.remove(saved_path)
-        except OSError:
-            pass
-        return JsonResponse({
-            "message": "Committed successfully — payments have been permanently saved to the database.",
-            "updated": updated,
-            "updated_count": len(updated),
-            "errors": errors[:10]
-        })
+                    errors.append(f"Row {row}: {str(e)}")
+        return JsonResponse({"message": f"{updated} billing records updated successfully.", "updated_count": updated, "errors": errors[:10]})
     except Exception as e:
         return JsonResponse({"error": str(e)}, status=500)
-@csrf_exempt
-@agency_required
-def rollback_billings_excel(request):
-    if request.method != "POST":
-        return JsonResponse({"error": "Invalid request"}, status=400)
-    try:
-        data = json.loads(request.body) if request.body else {}
-        token = data.get("token")
-        if token:
-            saved_path = _pending_upload_path(token, request.agency)
-            if os.path.exists(saved_path):
-                os.remove(saved_path)
-        return JsonResponse({"message": "Rolled back — no changes were saved. The billing table has been restored."})
-    except Exception as e:
-        return JsonResponse({"error": str(e)}, status=500)
+
+
 def send_bulk_sms(customers):
     payload = {
         "count": len(customers),
@@ -344,11 +212,11 @@ def sms_balance(request):
 @agency_required
 def bill(request):
     data = [{
-        'id': b.id, 'user_id': b.user_id, 'name': b.name, 'phone': b.phone,
+        'id': b.id, 'user_id': b.user_id, 'sms_name': b.sms_name, 'phone': b.phone,
         'units_used': b.units_used, 'rate': b.rate, 'bill': b.bill, 'paid': b.paid,
-        'bal': b.bal, 'status': b.status, 'b_cd': b.b_cd,
+        'bal': b.bal, 'b_cd': b.b_cd,
         'penalty': float(b.penalty) if b.penalty is not None else 0,
-        'prev_user': b.prev_user, 'cur_user': b.cur_user, 'sms_name': b.sms_name,
+        'prev_user': b.prev_user, 'cur_user': b.cur_user,
         'grp': b.grp, 'parent': b.parent, 'gen_name': b.gen_name
     } for b in Billings.objects.filter(agency=request.agency)]
     return JsonResponse(data, safe=False)

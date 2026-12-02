@@ -1,4 +1,4 @@
-from api.models import Users, read_users, readings, Billings
+from api.models import Users, read_users, readings, Billings, Demo, Agency, Phones
 from api.auth import agency_required, admin_required, make_token
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework.response import Response
@@ -50,6 +50,7 @@ def water_user_login_view(request):
         return JsonResponse({"error": "Invalid credentials"}, status=401)
 
 
+#This login is for the system user with some privilleges at the agency level
 @api_view(['POST'])
 @authentication_classes([])
 @permission_classes([])
@@ -140,6 +141,7 @@ def delete_user(request, user_id):
             readings.objects.filter(user_id=user_id, agency=request.agency).delete()
             Billings.objects.filter(user_id=user_id, agency=request.agency).delete()
             Billings.objects.filter(name=user.fname, agency=request.agency).delete()
+            Phones.objects.filter(user_id=user_id, agency=request.agency).delete()
             user.delete()
         return JsonResponse({"message": "User fully deleted"})
     except Exception as e:
@@ -149,7 +151,6 @@ def delete_user(request, user_id):
 def new_user(request):
     if request.method != "POST":
         return JsonResponse({"error": "Invalid request"}, status=400)
-    print(f'Agency of the user: {request.agency}')
     try:
         data = json.loads(request.body)
         fname = data.get("fname")
@@ -165,19 +166,12 @@ def new_user(request):
         agency = request.agency
         if not all([fname, phone, metre_num, zone, rate, email, password]):
             return JsonResponse({"error": "Missing fields"}, status=400)
-        with transaction.atomic():
-            user = read_users.objects.create(
-                fname=fname, phone=phone, metre_num=metre_num,
-                zone=zone, rate=rate, created_on=date.today(), grp=grp, parent=parent, gen_name=gen_name,
-                email=email, password=make_password(password), agency=agency,
-            )
-            readings.objects.create(
-                user=user, name=fname, phone=phone,
-                prev_user=0, prev_sup=0,
-                cur_user=None, cur_sup=None,
-                units_used=0, rate=rate, metre_num=metre_num,
-                grp=grp, parent=parent, gen_name=gen_name, agency=agency,
-            )
+        user = read_users.objects.create(
+            fname=fname, phone=phone, metre_num=metre_num,
+            zone=zone, rate=rate, created_on=date.today(), grp=grp, parent=parent, gen_name=gen_name,
+            email=email, password=make_password(password), agency=agency,
+        )
+        user.save()
         return JsonResponse({"message": "User registered successfully"})
     except Exception as e:
         print('Cant register customer: ', e)
@@ -205,14 +199,6 @@ def update_user(request, user_id):
             user.email = data.get("email") or user.email
             user.password = make_password(data.get("password")) or make_password(user.password)
             user.save()
-            readings.objects.filter(user_id=user_id, agency=request.agency).update(
-                name=user.fname, phone=user.phone, metre_num=user.metre_num,
-                rate=user.rate, grp=user.grp, parent=user.parent, gen_name=user.gen_name
-            )
-            Billings.objects.filter(user_id=user_id, agency=request.agency).update(
-                name=user.fname, phone=user.phone, rate=user.rate,
-                sms_name=user.metre_num, grp=user.grp, parent=user.parent, gen_name=user.gen_name
-            )
         return JsonResponse({"message": "User updated successfully"})
     except Exception as e:
         return JsonResponse({"error": str(e)}, status=500)
@@ -234,15 +220,6 @@ def update_all_users(request):
                 user.parent = customer["parent"]
                 user.gen_name = customer["gen_name"]
                 user.save()
-                readings.objects.filter(user_id=user.id, agency=request.agency).update(
-                    name=user.fname, phone=user.phone, metre_num=user.metre_num,
-                    rate=user.rate, grp=user.grp, parent=user.parent, gen_name=user.gen_name
-                )
-                Billings.objects.filter(user_id=user.id, agency=request.agency).update(
-                    name=user.fname, phone=user.phone, rate=user.rate,
-                    sms_name=user.metre_num, grp=user.grp, parent=user.parent,
-                    gen_name=user.gen_name
-                )
         return JsonResponse({"success": True, "message": "All users updated successfully."})
     except read_users.DoesNotExist:
         return JsonResponse({"error": "One or more users do not exist."}, status=404)
@@ -296,3 +273,62 @@ def read_bill_data(request, user_id):
     except Exception as e:
         print('Failed to fetch: ', e)
         return JsonResponse({'error':'error'})
+
+@csrf_exempt
+def create_demo(request):
+    if request.method == 'POST':
+        try:
+            data = json.loads(request.body)
+            name=data.get("businessName"); phone=data.get("phone"); email=data.get("email")
+            county=data.get("county"); street=data.get("address")
+            Demo.objects.create(name=name,phone=phone,email=email,county=county,street=street,status='pending')
+            return JsonResponse({"Message":"Success"})
+        except Exception as e:
+            print("Failed to add demo: ", e)
+            return JsonResponse({"error":"failed to create demo account"})
+
+@api_view(['GET'])
+@csrf_exempt
+def read_demo_acc(request):
+    try:
+        return Response(list(Demo.objects.values('id','name','phone','email','county','street','status')))
+    except Exception as e:
+        print('Failed to read demo: ', e)
+        return JsonResponse({"error":"failed"})
+
+@csrf_exempt
+def upprove_demo_acc(request, id):
+    if request.method == 'PATCH':
+        try:
+            with transaction.atomic():
+                data = json.loads(request.body)
+                acc = Demo.objects.get(id=id)
+                acc.status = data.get('status')
+                acc.save()
+                name=acc.name; phone=acc.phone; email=acc.email; status='active'; county=acc.county; street=acc.street
+                agn = Agency.objects.create(name=name,phone=phone,email=email,status=status,county=county, street=street)
+                reg=date.today()
+                agency = agn.id
+                Users.objects.create(username=email,password=make_password('Qld9t'),role='admin',phone=phone,agency=agency,reg_on=reg,status='active')
+            return JsonResponse({'status': acc.status})
+        except Exception as e:
+            print('Failed to update: ', e)
+            return JsonResponse({'error':'failed'})
+
+@csrf_exempt
+def reject_demo_acc(request, id):
+    if request.method == 'PATCH':
+        data = json.loads(request.body)
+        acc = Demo.objects.get(id=id)
+        acc.status = data.get("status")
+        acc.save()
+        return JsonResponse({"status":acc.status})
+
+@csrf_exempt
+def delete_demo_acc(request, id):
+    if request.method == 'PATCH':
+        data = json.loads(request.body)
+        acc = Demo.objects.get(id=id)
+        acc.status=data.get('status')
+        acc.save()
+        return JsonResponse({'status':acc.status})
