@@ -131,7 +131,7 @@ class Payments(models.Model):
     bill = models.DecimalField(decimal_places=2, max_digits=10)
     paid = models.DecimalField(decimal_places=2, max_digits=10)
     #bal = models.DecimalField(decimal_places=2, max_digits=10)
-    month = models.CharField(max_length=50)
+    #month = models.CharField(max_length=50)
 
     class Meta:
         ordering = ["user_id"]
