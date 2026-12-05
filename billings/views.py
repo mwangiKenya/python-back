@@ -2,7 +2,7 @@ import json
 from decimal import Decimal
 from django.db import transaction
 from django.views.decorators.csrf import csrf_exempt
-from api.models import Billings, Payments, payDetails, Phones
+from api.models import Billings, Payments, payDetails, Phones, read_users
 from api.auth import agency_required
 import os
 from django.conf import settings
@@ -11,15 +11,19 @@ import uuid
 from django.http import HttpResponse, JsonResponse
 import requests
 from datetime import date
+import re
+from django.db import models
+
 def apply_payment(billing_id, paid, agency):
     billing = Billings.objects.select_for_update().get(id=billing_id, agency=agency)
+    paid_before = billing.paid
     new_paid = Decimal(str(paid or 0))
-    billing.paid = float(new_paid)
+    billing.paid = float(new_paid) + float(paid_before)
     billing.save(update_fields=['paid'])
     billing.refresh_from_db(fields=["bal"])
     Payments.objects.create(
         user_id=billing.user_id, agency=agency,
-        bill=(billing.bill or 0) + (billing.b_cd or 0) + (billing.penalty or 0), paid=billing.paid, bal=billing.bal
+        bill=(billing.bill or 0) + (billing.b_cd or 0) + (billing.penalty or 0), paid=billing.paid
     )
     return billing
 @csrf_exempt
@@ -220,6 +224,21 @@ def bill(request):
         'grp': b.grp, 'parent': b.parent, 'gen_name': b.gen_name
     } for b in Billings.objects.filter(agency=request.agency)]
     return JsonResponse(data, safe=False)
+
+@csrf_exempt
+def pay_hist(request):
+    try:
+        agency = request.GET.get('agency')
+        data = list(Payments.objects.filter(agency=agency).values('id','user_id','bill','paid','month'))
+        users = {u['id']:u for u in read_users.objects.filter(id__in=[p['user_id'] for p in data]).values('id','fname')}
+        for row in data:
+            u = users.get(row['user_id'], {})
+            row.update(fname=u.get('fname'))
+        return JsonResponse(data, safe=False)
+    except Exception as e:
+        print('Failed to read payments: ', e)
+        return JsonResponse({'error':'failed'}, status=500)
+
 FIELDS = ["method_type", "provider", "acc_num", "acc_name", "is_active"]
 def payment_data(p):
     return {"id": p.pk, "agency": p.agency, "method_type": p.method_type, "provider": p.provider, "acc_num": p.acc_num, "acc_name": p.acc_name, "is_active": p.is_active}
@@ -277,8 +296,6 @@ def active_pay_details(request):
     rows = payDetails.objects.filter(agency=request.agency, is_active=True).order_by("pk")
     return JsonResponse([payment_data(p) for p in rows], safe=False)
 
-import re
-from django.db import models
 IS_BOOL = isinstance(Phones._meta.get_field("is_active"), models.BooleanField)
 def flag(v):
     return str(v).strip().lower() in ("true", "t", "1")

@@ -14,4 +14,5 @@ urlpatterns = [
     path("phones/", views.list_phones),
     path("phones/sync/", views.sync_phones),
     path('sms_balance/', views.sms_balance),
+    path('pay-hist-data/',views.pay_hist,name='pay_hist'),
 ]

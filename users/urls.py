@@ -30,4 +30,5 @@ urlpatterns = [
     path('upprove_demo_acc/<int:id>/', views.upprove_demo_acc),
     path('reject_demo_acc/<int:id>/', views.reject_demo_acc),
     path('delete_demo_acc/<int:id>/',views.delete_demo_acc),
+    path('get-info-data/',views.get_info,name='get_info'),
 ]

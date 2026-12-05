@@ -8,5 +8,4 @@ urlpatterns = [
     path('api/', include('readings.urls')),
     path('api/', include('billings.urls')),
     path('api/', include('users.urls')),
-    path('api/', include('rental.urls')),
 ]

@@ -138,10 +138,6 @@ def delete_user(request, user_id):
                 user = read_users.objects.get(id=user_id, agency=request.agency)
             except read_users.DoesNotExist:
                 return JsonResponse({"error": "User not found"}, status=404)
-            readings.objects.filter(user_id=user_id, agency=request.agency).delete()
-            Billings.objects.filter(user_id=user_id, agency=request.agency).delete()
-            Billings.objects.filter(name=user.fname, agency=request.agency).delete()
-            Phones.objects.filter(user_id=user_id, agency=request.agency).delete()
             user.delete()
         return JsonResponse({"message": "User fully deleted"})
     except Exception as e:
@@ -278,11 +274,17 @@ def read_bill_data(request, user_id):
 def create_demo(request):
     if request.method == 'POST':
         try:
-            data = json.loads(request.body)
-            name=data.get("businessName"); phone=data.get("phone"); email=data.get("email")
-            county=data.get("county"); street=data.get("address")
-            Demo.objects.create(name=name,phone=phone,email=email,county=county,street=street,status='pending')
-            return JsonResponse({"Message":"Success"})
+            with transaction.atomic():
+                data = json.loads(request.body)
+                name=data.get("businessName"); phone=data.get("phone"); email=data.get("email")
+                county=data.get("county"); street=data.get("address")
+                to_use = phone[2:6]
+                Demo.objects.create(name=name,phone=phone,email=email,county=county,street=street,status='pending')
+                agn = Agency.objects.create(name=name,phone=phone,email=email,status='active',county=county, street=street)
+                reg=date.today()
+                agency = agn.id
+                Users.objects.create(username=email,password=make_password(to_use),role='admin',phone=phone,agency=agency,reg_on=reg,status='active')
+            return JsonResponse({"message":to_use})
         except Exception as e:
             print("Failed to add demo: ", e)
             return JsonResponse({"error":"failed to create demo account"})
@@ -332,3 +334,14 @@ def delete_demo_acc(request, id):
         acc.status=data.get('status')
         acc.save()
         return JsonResponse({'status':acc.status})
+
+@csrf_exempt
+@agency_required
+def get_info(request):
+    try:
+        agency_id = request.agency.id if hasattr(request.agency, 'id') else request.agency
+        data = Agency.objects.filter(id=agency_id).values('name','phone','email','status','county','street').first()
+        return JsonResponse(data or {}, safe=False)
+    except Exception as e:
+        print('failed to get info: ', e)
+        return JsonResponse({'error': 'failed'}, status=500)

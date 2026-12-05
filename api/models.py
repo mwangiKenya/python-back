@@ -31,6 +31,21 @@ class readings(models.Model):
     prev_sup = models.IntegerField(null=True)
     cur_user = models.IntegerField(null=True, blank=True)
     cur_sup = models.IntegerField(null=True, blank=True)
+    #usage = models.IntegerField()
+
+    class Meta:
+        ordering = ["user"]
+        db_table = 'draft_bills'
+        managed = False
+
+class live_read(models.Model):
+    id = models.AutoField(primary_key=True) 
+    user = models.ForeignKey(read_users, on_delete=models.CASCADE, db_column='user_id')
+    agency = models.IntegerField()
+    prev_user = models.IntegerField(null=True)
+    prev_sup = models.IntegerField(null=True)
+    cur_user = models.IntegerField(null=True, blank=True)
+    cur_sup = models.IntegerField(null=True, blank=True)
 
     class Meta:
         ordering = ["user"]
@@ -106,6 +121,7 @@ class ReadingsHist(models.Model):
     month = models.DateField()
 
     class Meta:
+        ordering = ["user_id"]
         db_table = 'read_hist'
         managed = False
 
@@ -114,10 +130,11 @@ class Payments(models.Model):
     agency = models.IntegerField()
     bill = models.DecimalField(decimal_places=2, max_digits=10)
     paid = models.DecimalField(decimal_places=2, max_digits=10)
-    bal = models.DecimalField(decimal_places=2, max_digits=10)
+    #bal = models.DecimalField(decimal_places=2, max_digits=10)
     month = models.CharField(max_length=50)
 
     class Meta:
+        ordering = ["user_id"]
         db_table = 'payments'
         managed = False
 
@@ -165,30 +182,4 @@ class Demo(models.Model):
 
     class Meta:
         db_table = 'water_demo'
-        managed = False
-
-class Rdemo(models.Model):
-    fname = models.CharField(max_length=50)
-    sname = models.CharField(max_length=50)
-    phone = models.CharField(max_length=20)
-    email = models.CharField(max_length=100)
-    gender = models.CharField(max_length=10)
-    county = models.CharField(max_length=20)
-    status = models.CharField(max_length=20)
-
-    class Meta:
-        db_table = 'plot_demo'
-        managed = False
-
-class Landlord(models.Model):
-    fname = models.CharField(max_length=50)
-    sname = models.CharField(max_length=50)
-    phone = models.CharField(max_length=20)
-    email = models.CharField(max_length=100)
-    gender = models.CharField(max_length=20)
-    county = models.CharField(max_length=20)
-    password = models.CharField(max_length=250)
-
-    class Meta:
-        db_table = 'landlord'
         managed = False

@@ -1,5 +1,5 @@
 from django.http import JsonResponse, HttpResponse
-from api.models import readings, read_users
+from api.models import readings, read_users, live_read, ReadingsHist
 from api.auth import agency_required
 import json
 from django.views.decorators.csrf import csrf_exempt
@@ -11,7 +11,7 @@ from django.views.decorators.http import require_POST
 @agency_required
 def read_data(request):
     try:
-        data = list(readings.objects.filter(agency=request.agency).values('id','user_id', 'prev_user', 'prev_sup', 'cur_user', 'cur_sup'))
+        data = list(readings.objects.filter(agency=request.agency).values('id','user_id', 'prev_user', 'prev_sup', 'cur_user', 'cur_sup',))
         users = {u['id']: u for u in read_users.objects.filter(id__in=[r['user_id'] for r in data]).values('id', 'fname')}
         for row in data:
             u = users.get(row['user_id'], {})
@@ -19,6 +19,32 @@ def read_data(request):
         return JsonResponse(data, safe=False)
     except Exception as e:
         return JsonResponse({"error": str(e)}, status=500)
+
+def live_readings(request):
+    try:
+        agency = request.GET.get('agency')
+        data = list(live_read.objects.filter(agency=agency).values('id','user_id', 'prev_user', 'prev_sup', 'cur_user', 'cur_sup'))
+        users = {u['id']: u for u in read_users.objects.filter(id__in=[r['user_id'] for r in data]).values('id', 'fname')}
+        for row in data:
+            u = users.get(row['user_id'], {})
+            row.update(fname=u.get('fname'), phone=u.get('phone'))
+        return JsonResponse(data, safe=False)
+    except Exception as e:
+        print('Failed to get live data: ', e)
+        return JsonResponse({"error": str(e)}, status=500)
+
+def read_hist(request):
+    try:
+        agency = request.GET.get('agency')
+        data = list(ReadingsHist.objects.filter(agency=agency).values('id','user_id','prev_user','prev_sup','cur_user','cur_sup','month'))
+        users = {u['id']:u for u in read_users.objects.filter(id__in=[r['user_id'] for r in data]).values('id','fname')}
+        for row in data:
+            u = users.get(row['user_id'], {})
+            row.update(fname=u.get('fname'))
+        return JsonResponse(data, safe=False)
+    except Exception as e:
+        print('Failed to read readings hist: ', e)
+        return JsonResponse({'error':str(e)}, status=500)
 
 @csrf_exempt
 @agency_required
@@ -52,6 +78,29 @@ def submit_new_reading(request):
         return JsonResponse({"error": "Reading not found"}, status=404)
     except Exception as e:
         return JsonResponse({"error": str(e)}, status=500)
+    
+@csrf_exempt
+@agency_required
+def gen_live_bills(request):
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Method not allowed'}, status=405)
+    try:
+        data = json.loads(request.body)
+        updates = data if isinstance(data, list) else [data]
+        agency = request.agency
+        for item in updates:
+            user_id = item.get('user_id')
+            live_bill = live_read.objects.get(user_id=user_id, agency=agency)
+            live_bill.prev_user = item.get('prev_user')
+            live_bill.prev_sup = item.get('prev_sup')
+            live_bill.cur_user = item.get('cur_user')
+            live_bill.cur_sup = item.get('cur_sup')
+            live_bill.save()
+        return JsonResponse({'message': 'Bills generated successfully'})
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=500)
+
+
 @agency_required
 def download_readings_template(request, start_row=4, col_map={"user_id": "A", "fname": "B", "cur_user": "C", "cur_sup": "D"}):
     try:
