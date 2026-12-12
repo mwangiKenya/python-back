@@ -25,10 +25,8 @@ urlpatterns = [
     path('read_personal_data/<user_id>/', views.personal_data,name='personal_data'),
     path('read_readings_data/<user_id>/', views.readings_data,name='readings_data'),
     path('read_bill_data/<user_id>/', views.read_bill_data,name='read_bill_data'),
-    path('create_demo_acc/', views.create_demo,name='create_demo'),
-    path('read_demo_acc/',views.read_demo_acc,name='read_demo_acc'),
-    path('upprove_demo_acc/<int:id>/', views.upprove_demo_acc),
-    path('reject_demo_acc/<int:id>/', views.reject_demo_acc),
-    path('delete_demo_acc/<int:id>/',views.delete_demo_acc),
     path('get-info-data/',views.get_info,name='get_info'),
+    path('create-bus-acc/', views.create_bus_acc, name='create_bus_acc'),
+    path('create-bowner-acc/', views.create_owner_acc,name='create_owner_acc'),
+    path('create-bill-info/', views.create_bill_info,name='create_bill_info'),
 ]

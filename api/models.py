@@ -131,7 +131,7 @@ class Payments(models.Model):
     bill = models.DecimalField(decimal_places=2, max_digits=10)
     paid = models.DecimalField(decimal_places=2, max_digits=10)
     #bal = models.DecimalField(decimal_places=2, max_digits=10)
-    #month = models.CharField(max_length=50)
+    month = models.CharField(max_length=50)
 
     class Meta:
         ordering = ["user_id"]
@@ -152,14 +152,39 @@ class payDetails(models.Model):
 
 class Agency(models.Model):
     name = models.CharField(max_length=30)
+    btype = models.CharField(max_length=50)
+    county = models.CharField(max_length=50)
+    town = models.CharField(max_length=50)
+    street = models.CharField(max_length=30)
     phone = models.CharField(max_length=30)
     email = models.CharField(max_length=100)
     status = models.CharField(max_length=20)
-    county = models.CharField(max_length=50)
-    street = models.CharField(max_length=30)
 
     class Meta:
         db_table = 'agency'
+        managed = False
+
+class Bowner(models.Model):
+    agency = models.IntegerField()
+    name = models.CharField(max_length=50)
+    phone = models.CharField(max_length=20)
+    email = models.CharField(max_length=100)
+    designation = models.CharField(max_length=50)
+    password = models.CharField(max_length=250)
+    role = models.CharField(max_length=20)
+
+    class Meta:
+        db_table = 'bowner'
+        managed = False
+
+class Bill_info(models.Model):
+    agency = models.IntegerField()
+    freq = models.CharField(max_length=50)
+    rate = models.DecimalField(decimal_places=2, max_digits=10)
+    minbill = models.DecimalField(decimal_places=2, max_digits=10)
+
+    class Meta:
+        db_table = 'bill_info'
         managed = False
 
 class Phones(models.Model):
@@ -170,16 +195,4 @@ class Phones(models.Model):
 
     class Meta:
         db_table = 'phones'
-        managed = False
-
-class Demo(models.Model):
-    name = models.CharField(max_length=100)
-    phone = models.CharField(max_length=20)
-    email = models.CharField(max_length=100)
-    county = models.CharField(max_length=50)
-    street = models.CharField(max_length=50)
-    status = models.CharField(max_length=50)
-
-    class Meta:
-        db_table = 'water_demo'
         managed = False

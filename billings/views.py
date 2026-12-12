@@ -148,11 +148,13 @@ def upload_billings_excel(request):
                 if user_id is None or paid is None:
                     continue
                 try:
-                    paid = Decimal(str(paid))
-                    billing = Billings.objects.select_for_update().get(user_id=int(user_id), agency=request.agency)
-                    billing.paid = paid
-                    billing.save(update_fields=["paid"])
-                    updated += 1
+                    with transaction.atomic():
+                        paid = Decimal(str(paid))
+                        billing = Billings.objects.select_for_update().get(user_id=int(user_id), agency=request.agency)
+                        billing.paid = paid
+                        billing.save(update_fields=["paid"])
+                        updated += 1
+                        Payments.objects.create(user_id=billing.user_id,agency=request.agency,bill=(billing.bill or 0) + (billing.b_cd or 0) + (billing.penalty or 0), paid=billing.paid)
                 except Exception as e:
                     errors.append(f"Row {row}: {str(e)}")
         return JsonResponse({"message": f"{updated} billing records updated successfully.", "updated_count": updated, "errors": errors[:10]})

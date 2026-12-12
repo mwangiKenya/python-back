@@ -1,4 +1,4 @@
-from api.models import Users, read_users, readings, Billings, Demo, Agency, Phones
+from api.models import Users, read_users, readings, Billings, Agency, Phones, Bowner,Bill_info
 from api.auth import agency_required, admin_required, make_token
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework.response import Response
@@ -60,12 +60,12 @@ def users_login(request):
         password = request.data.get("password")
         if not username or not password:
             return Response({"error": "Username and password are required"}, status=400)
-        user = Users.objects.filter(username=username).first()
+        user = Bowner.objects.filter(email=username).first()
         if not user or not check_password(password, user.password):
             return Response({"error": "Invalid credentials"}, status=401)
         return Response({
             "token": make_token(user),
-            "username": user.username,
+            "username": user.email,
             "role": user.role,
             "agency": user.agency
         })
@@ -160,12 +160,14 @@ def new_user(request):
         email = data.get("email")
         password = data.get("password")
         agency = request.agency
-        if not all([fname, phone, metre_num, zone, rate, email, password]):
+        pas_to_use = (phone[3:7])
+        print(f'Use pass: {pas_to_use}')
+        if not all([fname, phone, metre_num, zone, rate, email]):
             return JsonResponse({"error": "Missing fields"}, status=400)
         user = read_users.objects.create(
             fname=fname, phone=phone, metre_num=metre_num,
             zone=zone, rate=rate, created_on=date.today(), grp=grp, parent=parent, gen_name=gen_name,
-            email=email, password=make_password(password), agency=agency,
+            email=email, password=make_password(pas_to_use), agency=agency,
         )
         user.save()
         return JsonResponse({"message": "User registered successfully"})
@@ -271,76 +273,56 @@ def read_bill_data(request, user_id):
         return JsonResponse({'error':'error'})
 
 @csrf_exempt
-def create_demo(request):
+def create_bus_acc(request):
     if request.method == 'POST':
         try:
-            with transaction.atomic():
-                data = json.loads(request.body)
-                name=data.get("businessName"); phone=data.get("phone"); email=data.get("email")
-                county=data.get("county"); street=data.get("address")
-                to_use = phone[2:6]
-                Demo.objects.create(name=name,phone=phone,email=email,county=county,street=street,status='pending')
-                agn = Agency.objects.create(name=name,phone=phone,email=email,status='active',county=county, street=street)
-                reg=date.today()
-                agency = agn.id
-                Users.objects.create(username=email,password=make_password(to_use),role='admin',phone=phone,agency=agency,reg_on=reg,status='active')
-            return JsonResponse({"message":to_use})
+            data = json.loads(request.body)
+            name=data.get("bname"); phone=data.get("phone"); email=data.get("bemail")
+            county=data.get("county"); street=data.get("address"); btype=data.get('btype')
+            town=data.get('town'); phone=data.get('bphone')
+            Agency.objects.create(name=name,btype=btype,county=county,town=town,street=street,phone=phone,email=email,status='active')
+            return JsonResponse({"message":'Business account created successifully'})
         except Exception as e:
             print("Failed to add demo: ", e)
-            return JsonResponse({"error":"failed to create demo account"})
-
-@api_view(['GET'])
-@csrf_exempt
-def read_demo_acc(request):
-    try:
-        return Response(list(Demo.objects.values('id','name','phone','email','county','street','status')))
-    except Exception as e:
-        print('Failed to read demo: ', e)
-        return JsonResponse({"error":"failed"})
+            return JsonResponse({"error":"failed to create business account"})
 
 @csrf_exempt
-def upprove_demo_acc(request, id):
-    if request.method == 'PATCH':
+def create_owner_acc(request):
+    if request.method == 'POST':
         try:
-            with transaction.atomic():
-                data = json.loads(request.body)
-                acc = Demo.objects.get(id=id)
-                acc.status = data.get('status')
-                acc.save()
-                name=acc.name; phone=acc.phone; email=acc.email; status='active'; county=acc.county; street=acc.street
-                agn = Agency.objects.create(name=name,phone=phone,email=email,status=status,county=county, street=street)
-                reg=date.today()
-                agency = agn.id
-                Users.objects.create(username=email,password=make_password('Qld9t'),role='admin',phone=phone,agency=agency,reg_on=reg,status='active')
-            return JsonResponse({'status': acc.status})
+            data = json.loads(request.body)
+            bemail = data.get('bemail')
+            name = data.get('oname')
+            ang = Agency.objects.filter(email=bemail).first()
+            name=data.get('oname'); phone=data.get('ophone'); email=data.get('oemail')
+            desgnation = data.get('designation'); password=data.get('password')
+            Bowner.objects.create(agency=ang.id,name=name,phone=phone,email=email,designation=desgnation,password=make_password(password),role='admin')
+            return JsonResponse({'message':'Account created successifully'})
         except Exception as e:
-            print('Failed to update: ', e)
-            return JsonResponse({'error':'failed'})
+            print('Failed: ', e)
+            return JsonResponse({'error':'failed to add owner details'})
 
 @csrf_exempt
-def reject_demo_acc(request, id):
-    if request.method == 'PATCH':
-        data = json.loads(request.body)
-        acc = Demo.objects.get(id=id)
-        acc.status = data.get("status")
-        acc.save()
-        return JsonResponse({"status":acc.status})
-
-@csrf_exempt
-def delete_demo_acc(request, id):
-    if request.method == 'PATCH':
-        data = json.loads(request.body)
-        acc = Demo.objects.get(id=id)
-        acc.status=data.get('status')
-        acc.save()
-        return JsonResponse({'status':acc.status})
+def create_bill_info(request):
+    if request.method == 'POST':
+        try:
+            data = json.loads(request.body)
+            bemail = data.get('bemail')
+            minbill = data.get('minbill')
+            agn = Agency.objects.filter(email=bemail).first()
+            freq = data.get('bfrequency'); rate=data.get('defrate'); minbill=data.get('minbill')
+            Bill_info.objects.create(agency=agn.id,freq=freq,rate=rate,minbill=minbill)
+            return JsonResponse({'message':'Bill details submitted successifully'})
+        except Exception as e:
+            print('Failed to add: ', e)
+            return JsonResponse({'error':'Failed to add billing information'})
 
 @csrf_exempt
 @agency_required
 def get_info(request):
     try:
         agency_id = request.agency.id if hasattr(request.agency, 'id') else request.agency
-        data = Agency.objects.filter(id=agency_id).values('name','phone','email','status','county','street').first()
+        data = Agency.objects.filter(id=agency_id).values('name','phone','email','status','county','street','town','btype').first()
         return JsonResponse(data or {}, safe=False)
     except Exception as e:
         print('failed to get info: ', e)
