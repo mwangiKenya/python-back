@@ -283,7 +283,7 @@ def create_bus_acc(request):
             Agency.objects.create(name=name,btype=btype,county=county,town=town,street=street,phone=phone,email=email,status='active')
             return JsonResponse({"message":'Business account created successifully'})
         except Exception as e:
-            print("Failed to add demo: ", e)
+            print("Failed to add b/s account: ", e)
             return JsonResponse({"error":"failed to create business account"})
 
 @csrf_exempt
