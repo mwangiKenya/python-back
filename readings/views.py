@@ -187,4 +187,5 @@ def save_meter_photo(request):
     except readings.DoesNotExist:
         return JsonResponse({"error": "Reading not found"}, status=404)
     except Exception as e:
+        print('Failed to add photo: ', e)
         return JsonResponse({"error": str(e)}, status=500)
