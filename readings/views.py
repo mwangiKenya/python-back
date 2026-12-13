@@ -181,7 +181,7 @@ def save_meter_photo(request):
         req = urllib.request.Request(upload_url, data=photo.read(), method="POST", headers={"Authorization": f"Bearer {settings.SUPABASE_SERVICE_KEY}", "apikey": settings.SUPABASE_SERVICE_KEY, "Content-Type": photo.content_type or "image/jpeg", "x-upsert": "true"})
         with urllib.request.urlopen(req):
             pass
-        reading.image_url = f"{base}/storage/v1/object/public/{settings.SUPABASE_BUCKET}/{path}?t={int(time.time())}"
+        reading.img_url = f"{base}/storage/v1/object/public/{settings.SUPABASE_BUCKET}/{path}?t={int(time.time())}"
         reading.save()
         return JsonResponse({"message": "Photo saved"})
     except readings.DoesNotExist:

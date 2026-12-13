@@ -32,6 +32,7 @@ class readings(models.Model):
     cur_user = models.IntegerField(null=True, blank=True)
     cur_sup = models.IntegerField(null=True, blank=True)
     #usage = models.IntegerField()
+    img_url = models.CharField(max_length=200)
 
     class Meta:
         ordering = ["user"]
