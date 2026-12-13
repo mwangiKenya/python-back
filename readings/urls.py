@@ -9,4 +9,6 @@ urlpatterns = [
     path('live-readings/', views.live_readings,name='live_readings'),
     path('gen-live-bills/', views.gen_live_bills,name='gen_live_bills'),
     path('readings-hist/', views.read_hist,name='read_hist'),
+    path("shift_readings/", views.shift_readings),
+    path("save_meter_photo/", views.save_meter_photo),
 ]

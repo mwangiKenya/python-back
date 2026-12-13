@@ -141,7 +141,9 @@ DATABASES = {
         "DISABLE_SERVER_SIDE_CURSORS": DB_PORT == "6543",
     }
 }
-
+SUPABASE_URL = env("SUPABASE_URL")
+SUPABASE_SERVICE_KEY = env("SUPABASE_SERVICE_KEY")
+SUPABASE_BUCKET = env("SUPABASE_BUCKET", default="meter-photos")
 
 # =============================================================
 # AUTHENTICATION / REST FRAMEWORK

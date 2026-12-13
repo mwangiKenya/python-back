@@ -8,6 +8,11 @@ from django.conf import settings
 from openpyxl import load_workbook
 import pandas as pd
 from django.views.decorators.http import require_POST
+from django.db.models import F
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+
 @agency_required
 def read_data(request):
     try:
@@ -102,12 +107,12 @@ def gen_live_bills(request):
 
 
 @agency_required
-def download_readings_template(request, start_row=4, col_map={"user_id": "A", "fname": "B", "cur_user": "C", "cur_sup": "D"}):
+def download_readings_template(request, start_row=4, col_map={"user_id": "A", "fname": "B", "prev_user": "C", "prev_sup": "D"}):
     try:
         wb = load_workbook(os.path.join(settings.BASE_DIR, "templates", "readings_template.xlsx"))
         ws = wb.active
         users = dict(read_users.objects.values_list("id", "fname"))
-        rows = readings.objects.filter(agency=request.agency).values("user_id", "cur_user", "cur_sup")
+        rows = readings.objects.filter(agency=request.agency).values("user_id", "prev_user", "prev_sup")
         if ws.max_row >= start_row:
             ws.delete_rows(start_row, ws.max_row - start_row + 1)
         for i, r in enumerate(rows, start_row):
@@ -145,5 +150,41 @@ def upload_readings_excel(request, start_row=4, col_map={"user_id": 0, "prev_use
             except Exception as e:
                 errors.append(f"Row {i + start_row}: {e}")
         return JsonResponse({"message": f"{processed} updated, {len(errors)} failed", "processed_rows": processed, "errors": errors[:10]})
+    except Exception as e:
+        return JsonResponse({"error": str(e)}, status=500)
+
+
+@csrf_exempt
+@require_POST
+@agency_required
+def shift_readings(request):
+    readings.objects.filter(agency=request.agency, cur_user__isnull=False, cur_sup__isnull=False).update(prev_user=F("cur_user"), prev_sup=F("cur_sup"), cur_user=None, cur_sup=None)
+    return JsonResponse({"message": "Readings shifted"})
+
+import time
+import urllib.request
+@csrf_exempt
+@require_POST
+@agency_required
+def save_meter_photo(request):
+    photo = request.FILES.get("photo")
+    uid = request.POST.get("user_id")
+    if not photo or not uid:
+        return JsonResponse({"error": "Photo and user_id required"}, status=400)
+    if photo.size > 2 * 1024 * 1024:
+        return JsonResponse({"error": "Max image size is 2MB"}, status=400)
+    try:
+        reading = readings.objects.get(user_id=uid, agency=request.agency)
+        path = f"{request.agency}/{uid}.jpg"
+        base = settings.SUPABASE_URL.rstrip("/")
+        upload_url = f"{base}/storage/v1/object/{settings.SUPABASE_BUCKET}/{path}"
+        req = urllib.request.Request(upload_url, data=photo.read(), method="POST", headers={"Authorization": f"Bearer {settings.SUPABASE_SERVICE_KEY}", "apikey": settings.SUPABASE_SERVICE_KEY, "Content-Type": photo.content_type or "image/jpeg", "x-upsert": "true"})
+        with urllib.request.urlopen(req):
+            pass
+        reading.image_url = f"{base}/storage/v1/object/public/{settings.SUPABASE_BUCKET}/{path}?t={int(time.time())}"
+        reading.save()
+        return JsonResponse({"message": "Photo saved"})
+    except readings.DoesNotExist:
+        return JsonResponse({"error": "Reading not found"}, status=404)
     except Exception as e:
         return JsonResponse({"error": str(e)}, status=500)
