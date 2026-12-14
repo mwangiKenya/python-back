@@ -79,12 +79,12 @@ def update_employee(request, emp_id):
         return JsonResponse({"error": "Invalid request"}, status=400)
     try:
         data = json.loads(request.body)
-        emp = Users.objects.get(id=emp_id, agency=request.agency)
+        emp = Bowner.objects.get(id=emp_id, agency=request.agency)
         emp.username = data.get("username", emp.username)
         emp.role = data.get("role", emp.role)
         emp.save()
         return JsonResponse({"message": "Employee updated"})
-    except Users.DoesNotExist:
+    except Bowner.DoesNotExist:
         return JsonResponse({"error": "Not found"}, status=404)
     except Exception as e:
         return JsonResponse({"error": str(e)}, status=500)
@@ -93,7 +93,7 @@ def update_employee(request, emp_id):
 @permission_classes([])
 @admin_required
 def list_employees(request):
-    return Response(list(Users.objects.filter(agency=request.agency).values('id', 'username', 'role', 'phone', 'status', 'reg_on')))
+    return Response(list(Bowner.objects.filter(agency=request.agency).values('id', 'username', 'role', 'phone', 'status', 'reg_on')))
 @csrf_exempt
 @admin_required
 def delete_employee(request, emp_id):
@@ -102,9 +102,9 @@ def delete_employee(request, emp_id):
     if emp_id == request.auth_user.id:
         return JsonResponse({"error": "You cannot delete your own account"}, status=400)
     try:
-        Users.objects.get(id=emp_id, agency=request.agency).delete()
+        Bowner.objects.get(id=emp_id, agency=request.agency).delete()
         return JsonResponse({"message": "Employee deleted"})
-    except Users.DoesNotExist:
+    except Bowner.DoesNotExist:
         return JsonResponse({"error": "Not found"}, status=404)
 @api_view(['POST'])
 @authentication_classes([])
