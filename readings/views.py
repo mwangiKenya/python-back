@@ -16,7 +16,7 @@ from rest_framework.response import Response
 @agency_required
 def read_data(request):
     try:
-        data = list(readings.objects.filter(agency=request.agency).values('id','user_id', 'prev_user', 'prev_sup', 'cur_user', 'cur_sup',))
+        data = list(readings.objects.filter(agency=request.agency).values('id', 'user_id', 'prev_user', 'prev_sup', 'cur_user', 'cur_sup', 'img_url'))
         users = {u['id']: u for u in read_users.objects.filter(id__in=[r['user_id'] for r in data]).values('id', 'fname')}
         for row in data:
             u = users.get(row['user_id'], {})
@@ -24,6 +24,7 @@ def read_data(request):
         return JsonResponse(data, safe=False)
     except Exception as e:
         return JsonResponse({"error": str(e)}, status=500)
+
 
 def live_readings(request):
     try:
@@ -158,7 +159,7 @@ def upload_readings_excel(request, start_row=4, col_map={"user_id": 0, "prev_use
 @require_POST
 @agency_required
 def shift_readings(request):
-    readings.objects.filter(agency=request.agency, cur_user__isnull=False, cur_sup__isnull=False).update(prev_user=F("cur_user"), prev_sup=F("cur_sup"), cur_user=None, cur_sup=None)
+    readings.objects.filter(agency=request.agency, cur_user__isnull=False, cur_sup__isnull=False).update(prev_user=F("cur_user"), prev_sup=F("cur_sup"), cur_user=None, cur_sup=None, img_url=None)
     return JsonResponse({"message": "Readings shifted"})
 
 import time

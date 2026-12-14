@@ -11,4 +11,5 @@ urlpatterns = [
     path('readings-hist/', views.read_hist,name='read_hist'),
     path("shift_readings/", views.shift_readings),
     path("save_meter_photo/", views.save_meter_photo),
+    path('read_data/', views.read_data, name='read_data'),
 ]
