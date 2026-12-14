@@ -16,7 +16,7 @@ from django.db import transaction
 def register_user(request):
     try:
         agency = request.data.get('agency')
-        name = request.data.get("username")
+        name = request.data.get("name")
         phone = request.data.get("phone")
         email = request.data.get("email")
         designation ="employee"
