@@ -15,27 +15,28 @@ from django.db import transaction
 @admin_required
 def register_user(request):
     try:
-        username = request.data.get("username")
+        agency = request.data.get('agency')
+        name = request.data.get("username")
+        phone = request.data.get("phone")
+        email = request.data.get("email")
+        designation ="employee"
         password = request.data.get("password")
         role = request.data.get("role")
-        phone = request.data.get("phone")
-        reg_on = request.data.get("reg_on")
-        status = request.data.get("status")
-        if not username or not password or not role or not phone or not reg_on or not status:
-            return Response({"error": "All fields are required"}, status=400)
-        if Users.objects.filter(username=username).exists():
+        print(f'User: {name}, agn: {agency}, email: {email}')
+        if Bowner.objects.filter(email=email).exists():
             return Response({"error": "Username already exists"}, status=400)
-        Users.objects.create(
-            username=username,
-            password=make_password(password),
-            role=role,
+        Bowner.objects.create(
+            agency=agency,
+            name=name,
             phone=phone,
-            agency=request.agency,
-            reg_on=reg_on,
-            status=status,
+            email=email,
+            designation=designation,
+            password=make_password(password),
+            role=role
         )
         return Response({"message": "User registered successfully"}, status=201)
     except Exception as e:
+        print('Failed to add user: ', e)
         return Response({"error": str(e)}, status=500)
 
 @csrf_exempt
