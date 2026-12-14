@@ -80,7 +80,7 @@ def update_employee(request, emp_id):
     try:
         data = json.loads(request.body)
         emp = Bowner.objects.get(id=emp_id, agency=request.agency)
-        emp.name = data.get("username", emp.username)
+        emp.name = data.get("name", emp.name)
         emp.role = data.get("role", emp.role)
         emp.save()
         return JsonResponse({"message": "Employee updated"})
