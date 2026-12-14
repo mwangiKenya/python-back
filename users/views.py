@@ -93,7 +93,7 @@ def update_employee(request, emp_id):
 @permission_classes([])
 @admin_required
 def list_employees(request):
-    return Response(list(Bowner.objects.filter(agency=request.agency).values('id', 'username', 'role', 'phone', 'status', 'reg_on')))
+    return Response(list(Bowner.objects.filter(agency=request.agency).values('id', 'name', 'role', 'phone', 'email')))
 @csrf_exempt
 @admin_required
 def delete_employee(request, emp_id):
