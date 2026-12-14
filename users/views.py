@@ -87,6 +87,7 @@ def update_employee(request, emp_id):
     except Bowner.DoesNotExist:
         return JsonResponse({"error": "Not found"}, status=404)
     except Exception as e:
+        print('Failed to update user: ', e)
         return JsonResponse({"error": str(e)}, status=500)
 @api_view(['GET'])
 @authentication_classes([])
