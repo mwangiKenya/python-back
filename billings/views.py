@@ -485,3 +485,196 @@ def sync_phones(request):
             p.phone, p.is_active = number, (selected if IS_BOOL else str(selected).lower())
             p.save()
     return JsonResponse({"phones": [phone_data(p) for p in Phones.objects.filter(agency=request.agency, user_id=user_id).order_by("pk")]})
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+import re
+import json
+import requests
+from django.conf import settings
+from django.core.signing import TimestampSigner, SignatureExpired, BadSignature
+from django.http import JsonResponse
+from django.utils import timezone
+from django.views.decorators.csrf import csrf_exempt
+from .models import Billings, payDetails, Agency
+
+signer = TimestampSigner()
+
+
+def _normalize_kenyan_phone(phone):
+    digits = re.sub(r"\D", "", str(phone or ""))
+    if digits.startswith("0") and len(digits) == 10:
+        return "254" + digits[1:]
+    if (digits.startswith("7") or digits.startswith("1")) and len(digits) == 9:
+        return "254" + digits
+    return digits
+
+
+def generate_bill_link(bill_id):
+    token = signer.sign(str(bill_id))
+    # Uses FRONTEND_URL from settings.py if set, otherwise defaults to your GitHub Pages root
+    default_base = "https://mwangikenya." + "github.io"
+    base = getattr(settings, "FRONTEND_URL", default_base).rstrip("/")
+    return f"{base}/#/view-bill/{token}"
+
+
+def send_bulk_sms(customers):
+    sub = "bulk" + "sms"
+    default_url = f"https://{sub}about:sanitized"
+    raw_url = getattr(settings, "TALKSASA_API_URL", default_url)
+    url = raw_url.strip().strip('"').strip("'")
+    if not url or url.rstrip("/") == "https://talksasa.com":
+        url = default_url
+
+    headers = {
+        "Authorization": f"Bearer {settings.TALKSASA_API_TOKEN.strip()}",
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+    }
+
+    responses = []
+    for i, c in enumerate(customers):
+        payload = {
+            "recipient": _normalize_kenyan_phone(c.get("phone")),
+            "sender_id": settings.TALKSASA_SENDER_ID.strip(),
+            "type": "plain",
+            "message": c["message"],
+        }
+        res = requests.post(url, json=payload, headers=headers, timeout=30)
+        try:
+            data = res.json()
+        except ValueError:
+            raise RuntimeError(f"SMS provider returned an invalid response (status {res.status_code})")
+
+        responses.append({
+            "clientsmsid": i + 1,
+            "status": data.get("status"),
+            "http_status": res.status_code,
+            "raw": data,
+        })
+
+    return {"responses": responses}
+
+
+@csrf_exempt
+@agency_required
+def send_sms_view(request):
+    if request.method != "POST":
+        return JsonResponse({"error": "Invalid request"}, status=400)
+    try:
+        customers = json.loads(request.body).get("customers", [])
+        if not customers:
+            return JsonResponse({"error": "No customers selected"}, status=400)
+
+        # Inject the unique signed bill link wherever {{BILL_LINK}} appears in the message
+        for c in customers:
+            bill_ids = c.get("bill_ids", [])
+            if bill_ids and "{{BILL_LINK}}" in c.get("message", ""):
+                link = generate_bill_link(bill_ids[0])
+                c["message"] = c["message"].replace("{{BILL_LINK}}", link)
+
+        talksasa_res = send_bulk_sms(customers)
+        successful_bill_ids = set()
+
+        for item in talksasa_res.get("responses", []):
+            if item.get("http_status") in (200, 201) and item.get("status") == "success":
+                idx = int(item.get("clientsmsid", 0)) - 1
+                if 0 <= idx < len(customers):
+                    successful_bill_ids.update(customers[idx].get("bill_ids", []))
+
+        agency_id = getattr(request.agency, "id", request.agency)
+        updated_count = 0
+        if successful_bill_ids:
+            updated_count = Billings.objects.filter(
+                id__in=successful_bill_ids,
+                agency=agency_id,
+            ).update(
+                sms_status="Sent",
+                sent_date=timezone.localdate(),
+            )
+
+        return JsonResponse({
+            "talksasa": talksasa_res,
+            "updated_count": updated_count,
+        })
+    except (requests.exceptions.ConnectionError, requests.exceptions.Timeout):
+        return JsonResponse(
+            {"error": "Cannot reach the SMS provider. Check the internet connection and try again."},
+            status=503,
+        )
+    except Exception as e:
+        return JsonResponse({"error": str(e)}, status=500)
+
+
+# Public endpoint (NO @agency_required or login decorator)
+def public_bill_detail(request, token):
+    if request.method != "GET":
+        return JsonResponse({"error": "Method not allowed"}, status=405)
+    try:
+        # Token stays valid for 60 days (5,184,000 seconds)
+        bill_id = signer.unsign(token, max_age=5184000)
+        bill = Billings.objects.get(id=bill_id)
+
+        # Fetch agency name if available so the invoice shows the water provider's header
+        agency_obj = Agency.objects.filter(id=bill.agency).first()
+        agency_name = getattr(agency_obj, "name", None) or getattr(agency_obj, "agency_name", "Water Billing Statement")
+
+        # If grouped, return all meters in the group; otherwise return the single meter
+        if bill.grp and str(bill.grp).strip():
+            items = list(
+                Billings.objects.filter(agency=bill.agency, grp=bill.grp).values(
+                    "id", "sms_name", "prev_user", "cur_user", "units_used",
+                    "rate", "bill", "b_cd", "penalty", "to_pay", "paid", "bal"
+                )
+            )
+        else:
+            items = [{
+                "id": bill.id,
+                "sms_name": bill.sms_name,
+                "prev_user": bill.prev_user,
+                "cur_user": bill.cur_user,
+                "units_used": bill.units_used,
+                "rate": bill.rate,
+                "bill": bill.bill,
+                "b_cd": bill.b_cd,
+                "penalty": bill.penalty,
+                "to_pay": bill.to_pay,
+                "paid": bill.paid,
+                "bal": bill.bal,
+            }]
+
+        # Fetch active payment instructions for this water agency
+        payments = list(
+            payDetails.objects.filter(agency=bill.agency, is_active=True).values(
+                "method_type", "acc_name", "acc_num", "provider"
+            )
+        )
+
+        return JsonResponse({
+            "agency_name": agency_name,
+            "customer_name": bill.gen_name or bill.sms_name,
+            "sent_date": bill.sent_date,
+            "items": items,
+            "payments": payments,
+        })
+
+    except SignatureExpired:
+        return JsonResponse({"error": "This bill link has expired. Please contact your water provider."}, status=410)
+    except (BadSignature, Billings.DoesNotExist):
+        return JsonResponse({"error": "Invalid or broken bill link."}, status=404)
