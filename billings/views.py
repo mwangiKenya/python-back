@@ -191,28 +191,29 @@ def send_sms_view(request):
     if request.method != "POST":
         return JsonResponse({"error": "Invalid request"}, status=400)
     try:
-        customers = json.loads(request.body).get("customers", [])
-        if not customers:
-            return JsonResponse({"error": "No customers selected"}, status=400)
+        with transaction.atomic():
+            customers = json.loads(request.body).get("customers", [])
+            if not customers:
+                return JsonResponse({"error": "No customers selected"}, status=400)
 
-        advanta_res = send_bulk_sms(customers)
-        successful_bill_ids = set()
-        responses = advanta_res.get("responses", [])
-        for item in responses:
-            if item.get("response-code") == 200:
-                idx = int(item.get("clientsmsid", 0)) - 1
-                if 0 <= idx < len(customers):
-                    successful_bill_ids.update(customers[idx].get("bill_ids", []))
-        if successful_bill_ids:
-            print(f'IDS: {successful_bill_ids}')
-            Billings.objects.filter(
-                id__in=successful_bill_ids,
-                agency=request.agency
-            ).update(
-                sms_status="Sent",
-                sent_date=timezone.now()
-            )
-        return JsonResponse(advanta_res, safe=False)
+            advanta_res = send_bulk_sms(customers)
+            successful_bill_ids = set()
+            responses = advanta_res.get("responses", [])
+            for item in responses:
+                if item.get("response-code") == 200:
+                    idx = int(item.get("clientsmsid", 0)) - 1
+                    if 0 <= idx < len(customers):
+                        successful_bill_ids.update(customers[idx].get("bill_ids", []))
+            if successful_bill_ids:
+                print(f'IDS: {successful_bill_ids}')
+                Billings.objects.filter(
+                    id__in=successful_bill_ids,
+                    agency=request.agency
+                ).update(
+                    sms_status="Sent",
+                    sent_date=timezone.now()
+                )
+            return JsonResponse(advanta_res, safe=False)
     except (requests.exceptions.ConnectionError, requests.exceptions.Timeout):
         return JsonResponse(
             {"error": "Cannot reach the SMS provider. Check the internet connection and try again."},
