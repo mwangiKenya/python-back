@@ -2,7 +2,7 @@ import json
 from decimal import Decimal
 from django.db import transaction
 from django.views.decorators.csrf import csrf_exempt
-from api.models import Billings, Payments, payDetails, Phones, read_users, Agency
+from api.models import Billings, Payments, payDetails, Phones, read_users, Agency, BillDates
 from api.auth import agency_required
 import os
 from django.conf import settings
@@ -621,7 +621,6 @@ def send_sms_view(request):
         return JsonResponse({"error": str(e)}, status=500)
 
 
-# Public endpoint (NO @agency_required or login decorator)
 def public_bill_detail(request, token):
     if request.method != "GET":
         return JsonResponse({"error": "Method not allowed"}, status=405)
@@ -633,6 +632,11 @@ def public_bill_detail(request, token):
         # Fetch agency name if available so the invoice shows the water provider's header
         agency_obj = Agency.objects.filter(id=bill.agency).first()
         agency_name = getattr(agency_obj, "name", None) or getattr(agency_obj, "agency_name", "Water Billing Statement")
+
+        # Fetch billing and due dates for this agency
+        dates_obj = BillDates.objects.filter(agency=bill.agency).order_by("-id").first()
+        billing_date = str(dates_obj.billing) if dates_obj and dates_obj.billing else None
+        due_date = str(dates_obj.due) if dates_obj and dates_obj.due else None
 
         # If grouped, return all meters in the group; otherwise return the single meter
         if bill.grp and str(bill.grp).strip():
@@ -668,6 +672,8 @@ def public_bill_detail(request, token):
         return JsonResponse({
             "agency_name": agency_name,
             "customer_name": bill.gen_name or bill.sms_name,
+            "billing_date": billing_date,
+            "due_date": due_date,
             "sent_date": bill.sent_date,
             "items": items,
             "payments": payments,
