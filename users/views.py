@@ -314,7 +314,7 @@ def create_bill_info(request):
             agn = Agency.objects.filter(email=bemail).first()
             freq = data.get('bfrequency'); rate=data.get('defrate'); minbill=data.get('minbill')
             Bill_info.objects.create(agency=agn.id,freq=freq,rate=rate,minbill=minbill)
-            phone = Bowner.objects.filter(agency=agn).values('phone','email')
+            phone = Bowner.objects.filter(agency=agn.id).values('phone','email')
             print(f'Phone Number submited: {phone}')
             return JsonResponse({'message':'Bill details submitted successifully'})
         except Exception as e:
