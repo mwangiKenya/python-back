@@ -255,7 +255,7 @@ def send_bulk_sms(customers):
     raw_url = getattr(settings, "TALKSASA_API_URL", "")
     url = raw_url.strip().strip('"').strip("'")
     if not url or url.rstrip("/") == "https://talksasa.com":
-        url = "https://talksasa.com/api/v3/sms/send"
+        url = "https://bulksms.talksasa.com/api/v3/sms/send"
 
     headers = {
         "Authorization": f"Bearer {settings.TALKSASA_API_TOKEN.strip()}",
