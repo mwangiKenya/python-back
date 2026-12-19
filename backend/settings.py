@@ -189,3 +189,11 @@ ADVANTA_API_URL = env(
 ADVANTA_PARTNER_ID = env("ADVANTA_PARTNER_ID")
 ADVANTA_API_KEY = env("ADVANTA_API_KEY")
 ADVANTA_SHORTCODE = env("ADVANTA_SHORTCODE")
+
+
+#TALKSASA
+import os
+
+TALKSASA_API_URL = os.environ.get("TALKSASA_API_URL", "").strip().strip('"')
+TALKSASA_API_TOKEN = os.environ.get("TALKSASA_API_TOKEN", "").strip().strip('"')
+TALKSASA_SENDER_ID = os.environ.get("TALKSASA_SENDER_ID", "TALK-SASA").strip().strip('"')
