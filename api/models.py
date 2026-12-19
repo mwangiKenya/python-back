@@ -84,6 +84,8 @@ class Billings(models.Model):
     to_pay = models.DecimalField(max_digits=10,decimal_places=2)
     paid = models.FloatField()
     bal = models.FloatField()
+    sms_status = models.CharField(max_length=20)
+    sent_date = models.DateField()
     
     class Meta:
         ordering = ["user_id"]

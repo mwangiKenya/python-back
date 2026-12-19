@@ -13,6 +13,7 @@ import requests
 from datetime import date
 import re
 from django.db import models
+from django.utils import timezone
 
 def apply_payment(billing_id, paid, agency):
     billing = Billings.objects.select_for_update().get(id=billing_id, agency=agency)
@@ -183,6 +184,7 @@ def send_bulk_sms(customers):
         return res.json()
     except ValueError:
         raise RuntimeError(f"SMS provider returned an invalid response (status {res.status_code})")
+
 @csrf_exempt
 @agency_required
 def send_sms_view(request):
@@ -192,28 +194,32 @@ def send_sms_view(request):
         customers = json.loads(request.body).get("customers", [])
         if not customers:
             return JsonResponse({"error": "No customers selected"}, status=400)
-        return JsonResponse(send_bulk_sms(customers), safe=False)
+
+        advanta_res = send_bulk_sms(customers)
+        successful_bill_ids = set()
+        responses = advanta_res.get("responses", [])
+        for item in responses:
+            if item.get("response-code") == 200:
+                idx = int(item.get("clientsmsid", 0)) - 1
+                if 0 <= idx < len(customers):
+                    successful_bill_ids.update(customers[idx].get("bill_ids", []))
+
+        if successful_bill_ids:
+            Billings.objects.filter(
+                id__in=successful_bill_ids,
+                agency=request.agency
+            ).update(
+                sms_status="Sent",
+                sent_date=timezone.now()
+            )
+        return JsonResponse(advanta_res, safe=False)
     except (requests.exceptions.ConnectionError, requests.exceptions.Timeout):
-        return JsonResponse({"error": "Cannot reach the SMS provider. Check the internet connection and try again."}, status=503)
+        return JsonResponse(
+            {"error": "Cannot reach the SMS provider. Check the internet connection and try again."},
+            status=503
+        )
     except Exception as e:
         return JsonResponse({"error": str(e)}, status=500)
-
-def sms_balance(request):
-    try:
-        res = requests.post(
-            "https://quicksms.advantasms.com/api/services/getbalance/",
-            json={
-                "apikey": settings.ADVANTA_API_KEY,
-                "partnerID": settings.ADVANTA_PARTNER_ID
-            },
-            timeout=15
-        )
-        data = res.json()
-        if data.get("response-code") == 200:
-            return JsonResponse({"success": True, "credit": data.get("credit")})
-        return JsonResponse({"success": False, "message": "Unable to retrieve balance"}, status=400)
-    except requests.RequestException:
-        return JsonResponse({"success": False, "message": "Advanta connection failed"}, status=502)
     
 @agency_required
 def bill(request):
