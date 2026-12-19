@@ -8,6 +8,7 @@ import json
 from django.views.decorators.csrf import csrf_exempt
 from datetime import date
 from django.db import transaction
+from billings.views import send_bulk_sms
 
 @api_view(['POST'])
 @authentication_classes([])
@@ -304,22 +305,24 @@ def create_owner_acc(request):
             print('Failed: ', e)
             return JsonResponse({'error':'failed to add owner details'})
 
+
 @csrf_exempt
 def create_bill_info(request):
     if request.method == 'POST':
         try:
             data = json.loads(request.body)
-            bemail = data.get('bemail')
-            minbill = data.get('minbill')
-            agn = Agency.objects.filter(email=bemail).first()
-            freq = data.get('bfrequency'); rate=data.get('defrate'); minbill=data.get('minbill')
-            Bill_info.objects.create(agency=agn.id,freq=freq,rate=rate,minbill=minbill)
+            agn = Agency.objects.filter(email=data.get('bemail')).first()
+            Bill_info.objects.create(agency=agn.id, freq=data.get('bfrequency'), rate=data.get('defrate'), minbill=data.get('minbill'))
             owner = Bowner.objects.filter(agency=agn.id).first()
-            print(f'Phone Number submited: {owner.phone}, Name: {owner.name}')
-            return JsonResponse({'message':'Bill details submitted successifully'})
-        except Exception as e:
-            print('Failed to add: ', e)
-            return JsonResponse({'error':'Failed to add billing information'})
+            if owner and owner.phone:
+                try:
+                    send_bulk_sms([{"phone": owner.phone, "message": f"Dear {owner.name}, your account with AquaLedger has been created. Login to proceed. Contact us on: 0705973203"}])
+                except Exception:
+                    pass
+            return JsonResponse({'message': 'Bill details submitted successifully'})
+        except Exception:
+            return JsonResponse({'error': 'Failed to add billing information'})
+
 
 @csrf_exempt
 @agency_required
