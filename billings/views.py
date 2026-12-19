@@ -185,42 +185,46 @@ def send_bulk_sms(customers):
     except ValueError:
         raise RuntimeError(f"SMS provider returned an invalid response (status {res.status_code})")
 
+
 @csrf_exempt
 @agency_required
 def send_sms_view(request):
     if request.method != "POST":
         return JsonResponse({"error": "Invalid request"}, status=400)
     try:
-        with transaction.atomic():
-            customers = json.loads(request.body).get("customers", [])
-            if not customers:
-                return JsonResponse({"error": "No customers selected"}, status=400)
-
-            advanta_res = send_bulk_sms(customers)
-            successful_bill_ids = set()
-            responses = advanta_res.get("responses", [])
-            for item in responses:
-                if item.get("response-code") == 200:
-                    idx = int(item.get("clientsmsid", 0)) - 1
-                    if 0 <= idx < len(customers):
-                        successful_bill_ids.update(customers[idx].get("bill_ids", []))
-            if successful_bill_ids:
-                print(f'IDS: {successful_bill_ids}')
-                Billings.objects.filter(
-                    id__in=successful_bill_ids,
-                    agency=request.agency
-                ).update(
-                    sms_status="Sent",
-                    sent_date=timezone.now()
-                )
-            return JsonResponse(advanta_res, safe=False)
+        customers = json.loads(request.body).get("customers", [])
+        if not customers:
+            return JsonResponse({"error": "No customers selected"}, status=400)
+        advanta_res = send_bulk_sms(customers)
+        successful_bill_ids = set()
+        for item in advanta_res.get("responses", []):
+            code = str(item.get("response-code") or item.get("respose-code") or "")
+            if code == "200":
+                idx = int(item.get("clientsmsid", 0)) - 1
+                if 0 <= idx < len(customers):
+                    successful_bill_ids.update(customers[idx].get("bill_ids", []))
+        agency_id = getattr(request.agency, "id", request.agency)
+        updated_count = 0
+        if successful_bill_ids:
+            updated_count = Billings.objects.filter(
+                id__in=successful_bill_ids,
+                agency=agency_id,
+            ).update(
+                sms_status="Sent",
+                sent_date=timezone.localdate(),
+            )
+        return JsonResponse({
+            "advanta": advanta_res,
+            "updated_count": updated_count,
+        })
     except (requests.exceptions.ConnectionError, requests.exceptions.Timeout):
         return JsonResponse(
             {"error": "Cannot reach the SMS provider. Check the internet connection and try again."},
-            status=503
+            status=503,
         )
     except Exception as e:
         return JsonResponse({"error": str(e)}, status=500)
+
 
 def sms_balance(request):
     try:
