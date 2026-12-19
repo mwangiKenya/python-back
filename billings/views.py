@@ -161,6 +161,12 @@ def upload_billings_excel(request):
         return JsonResponse({"message": f"{updated} billing records updated successfully.", "updated_count": updated, "errors": errors[:10]})
     except Exception as e:
         return JsonResponse({"error": str(e)}, status=500)
+
+
+
+
+
+
 '''
 
 def send_bulk_sms(customers):
@@ -633,10 +639,11 @@ def public_bill_detail(request, token):
         agency_obj = Agency.objects.filter(id=bill.agency).first()
         agency_name = getattr(agency_obj, "name", None) or getattr(agency_obj, "agency_name", "Water Billing Statement")
 
-        # Fetch billing and due dates for this agency
-        dates_obj = BillDates.objects.filter(agency=bill.agency).order_by("-id").first()
+        # Inside public_bill_detail in billings/views.py
+        dates_obj = BillDates.objects.filter(agency=bill.agency).order_by("id").first()
         billing_date = str(dates_obj.billing) if dates_obj and dates_obj.billing else None
         due_date = str(dates_obj.due) if dates_obj and dates_obj.due else None
+
 
         # If grouped, return all meters in the group; otherwise return the single meter
         if bill.grp and str(bill.grp).strip():
