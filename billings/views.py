@@ -245,7 +245,8 @@ def bill(request):
         'bal': b.bal, 'b_cd': b.b_cd,
         'penalty': float(b.penalty) if b.penalty is not None else 0,
         'prev_user': b.prev_user, 'cur_user': b.cur_user,
-        'grp': b.grp, 'parent': b.parent, 'gen_name': b.gen_name
+        'grp': b.grp, 'parent': b.parent, 'gen_name': b.gen_name, 'sms_status': b.sms_status,
+        'sent_date': b.sent_date
     } for b in Billings.objects.filter(agency=request.agency, bal__gt=0)]
     return JsonResponse(data, safe=False)
 
