@@ -161,7 +161,7 @@ def upload_billings_excel(request):
         return JsonResponse({"message": f"{updated} billing records updated successfully.", "updated_count": updated, "errors": errors[:10]})
     except Exception as e:
         return JsonResponse({"error": str(e)}, status=500)
-
+'''
 
 def send_bulk_sms(customers):
     payload = {
@@ -224,7 +224,110 @@ def send_sms_view(request):
         )
     except Exception as e:
         return JsonResponse({"error": str(e)}, status=500)
+'''
 
+
+
+
+
+#===========================================================================================
+#===========================================================================================
+#TALKSASA SMS VIEWS
+import re
+import json
+import requests
+from django.conf import settings
+from django.http import JsonResponse
+from django.utils import timezone
+from django.views.decorators.csrf import csrf_exempt
+
+
+def _normalize_kenyan_phone(phone):
+    digits = re.sub(r"\D", "", str(phone or ""))
+    if digits.startswith("0") and len(digits) == 10:
+        return "254" + digits[1:]
+    if (digits.startswith("7") or digits.startswith("1")) and len(digits) == 9:
+        return "254" + digits
+    return digits
+
+
+def send_bulk_sms(customers):
+    url = getattr(settings, "TALKSASA_API_URL", "https://talksasa.com")
+    headers = {
+        "Authorization": f"Bearer {settings.TALKSASA_API_TOKEN}",
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+    }
+
+    responses = []
+    for i, c in enumerate(customers):
+        payload = {
+            "recipient": _normalize_kenyan_phone(c.get("phone")),
+            "sender_id": settings.TALKSASA_SENDER_ID,
+            "type": "plain",
+            "message": c["message"],
+        }
+        res = requests.post(url, json=payload, headers=headers, timeout=30)
+        try:
+            data = res.json()
+        except ValueError:
+            raise RuntimeError(f"SMS provider returned an invalid response (status {res.status_code})")
+
+        responses.append({
+            "clientsmsid": i + 1,
+            "status": data.get("status"),
+            "http_status": res.status_code,
+            "raw": data,
+        })
+
+    return {"responses": responses}
+
+
+@csrf_exempt
+@agency_required
+def send_sms_view(request):
+    if request.method != "POST":
+        return JsonResponse({"error": "Invalid request"}, status=400)
+    try:
+        customers = json.loads(request.body).get("customers", [])
+        if not customers:
+            return JsonResponse({"error": "No customers selected"}, status=400)
+
+        talksasa_res = send_bulk_sms(customers)
+        successful_bill_ids = set()
+
+        for item in talksasa_res.get("responses", []):
+            if item.get("http_status") in (200, 201) and item.get("status") == "success":
+                idx = int(item.get("clientsmsid", 0)) - 1
+                if 0 <= idx < len(customers):
+                    successful_bill_ids.update(customers[idx].get("bill_ids", []))
+
+        agency_id = getattr(request.agency, "id", request.agency)
+        updated_count = 0
+        if successful_bill_ids:
+            updated_count = Billings.objects.filter(
+                id__in=successful_bill_ids,
+                agency=agency_id,
+            ).update(
+                sms_status="Sent",
+                sent_date=timezone.localdate(),
+            )
+
+        return JsonResponse({
+            "talksasa": talksasa_res,
+            "updated_count": updated_count,
+        })
+    except (requests.exceptions.ConnectionError, requests.exceptions.Timeout):
+        return JsonResponse(
+            {"error": "Cannot reach the SMS provider. Check the internet connection and try again."},
+            status=503,
+        )
+    except Exception as e:
+        return JsonResponse({"error": str(e)}, status=500)
+
+
+#====================================================================================================
+#====================================================================================================
 
 def sms_balance(request):
     try:
