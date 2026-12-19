@@ -204,6 +204,7 @@ def send_sms_view(request):
                 if 0 <= idx < len(customers):
                     successful_bill_ids.update(customers[idx].get("bill_ids", []))
         if successful_bill_ids:
+            print(f'IDS: {successful_bill_ids}')
             Billings.objects.filter(
                 id__in=successful_bill_ids,
                 agency=request.agency
