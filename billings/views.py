@@ -512,7 +512,7 @@ from django.core.signing import TimestampSigner, SignatureExpired, BadSignature
 from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
-from .models import Billings, payDetails, Agency
+
 
 signer = TimestampSigner()
 
