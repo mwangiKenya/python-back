@@ -252,9 +252,13 @@ def _normalize_kenyan_phone(phone):
 
 
 def send_bulk_sms(customers):
-    url = getattr(settings, "TALKSASA_API_URL", "https://talksasa.com")
+    raw_url = getattr(settings, "TALKSASA_API_URL", "")
+    url = raw_url.strip().strip('"').strip("'")
+    if not url or url.rstrip("/") == "https://talksasa.com":
+        url = "https://talksasa.com/api/v3/sms/send"
+
     headers = {
-        "Authorization": f"Bearer {settings.TALKSASA_API_TOKEN}",
+        "Authorization": f"Bearer {settings.TALKSASA_API_TOKEN.strip()}",
         "Content-Type": "application/json",
         "Accept": "application/json",
     }
