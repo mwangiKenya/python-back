@@ -528,10 +528,9 @@ def _normalize_kenyan_phone(phone):
 
 def generate_bill_link(bill_id):
     token = signer.sign(str(bill_id))
-    # Uses FRONTEND_URL from settings.py if set, otherwise defaults to your GitHub Pages root
-    default_base = "https://mwangikenya." + "github.io"
-    base = getattr(settings, "FRONTEND_URL", default_base).rstrip("/")
+    base = "https://mwangikenya." + "github.io/kasaraniRes"
     return f"{base}/#/view-bill/{token}"
+
 
 
 def send_bulk_sms(customers):
