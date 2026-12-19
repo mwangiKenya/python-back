@@ -2,7 +2,7 @@ import json
 from decimal import Decimal
 from django.db import transaction
 from django.views.decorators.csrf import csrf_exempt
-from api.models import Billings, Payments, payDetails, Phones, read_users
+from api.models import Billings, Payments, payDetails, Phones, read_users, Agency
 from api.auth import agency_required
 import os
 from django.conf import settings
