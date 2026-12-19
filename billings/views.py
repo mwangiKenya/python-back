@@ -203,7 +203,6 @@ def send_sms_view(request):
                 idx = int(item.get("clientsmsid", 0)) - 1
                 if 0 <= idx < len(customers):
                     successful_bill_ids.update(customers[idx].get("bill_ids", []))
-
         if successful_bill_ids:
             Billings.objects.filter(
                 id__in=successful_bill_ids,
@@ -220,6 +219,23 @@ def send_sms_view(request):
         )
     except Exception as e:
         return JsonResponse({"error": str(e)}, status=500)
+
+def sms_balance(request):
+    try:
+        res = requests.post(
+            "https://quicksms.advantasms.com/api/services/getbalance/",
+            json={
+                "apikey": settings.ADVANTA_API_KEY,
+                "partnerID": settings.ADVANTA_PARTNER_ID
+            },
+            timeout=15
+        )
+        data = res.json()
+        if data.get("response-code") == 200:
+            return JsonResponse({"success": True, "credit": data.get("credit")})
+        return JsonResponse({"success": False, "message": "Unable to retrieve balance"}, status=400)
+    except requests.RequestException:
+        return JsonResponse({"success": False, "message": "Advanta connection failed"}, status=502)
     
 @agency_required
 def bill(request):
