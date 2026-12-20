@@ -17,7 +17,7 @@ urlpatterns = [
     path('pay-hist-data/',views.pay_hist,name='pay_hist'),
     path("public-bill/<str:token>/", views.public_bill_detail, name="public_bill_detail"),
     path("public-bill/<str:token>/", views.public_bill_detail, name="public_bill_detail"),
-    path("api/mpesa/stk-push/", views.initiate_stk_push, name="mpesa_stk_push"),
-    path("api/mpesa/callback/", views.mpesa_callback, name="mpesa_callback"),
-    path("api/mpesa/status/<str:checkout_id>/", views.check_mpesa_status, name="mpesa_status"),
+    path("mpesa/stk-push/", views.initiate_stk_push, name="mpesa_stk_push"),
+    path("mpesa/callback/", views.mpesa_callback, name="mpesa_callback"),
+    path("mpesa/status/<str:checkout_id>/", views.check_mpesa_status, name="mpesa_status"),
 ]
