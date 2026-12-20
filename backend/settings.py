@@ -64,7 +64,6 @@ INSTALLED_APPS = [
     "readings",
     "billings",
     "users",
-    "rental",
 ]
 
 
