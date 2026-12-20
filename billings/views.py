@@ -571,20 +571,30 @@ def public_bill_detail(request, token):
         return JsonResponse({"error": "Invalid or broken bill link."}, status=404)
 
 
+from django.conf import settings
+
 MPESA_BASE = (
     "https://safaricom.co.ke"
-    if os.getenv("MPESA_ENV", "sandbox") == "sandbox"
+    if getattr(settings, "MPESA_ENV", "sandbox") == "sandbox"
     else "https://safaricom.co.ke"
 )
 
 def get_mpesa_token():
+    consumer_key = settings.MPESA_CONSUMER_KEY.strip()
+    consumer_secret = settings.MPESA_CONSUMER_SECRET.strip()
+    if not consumer_key or not consumer_secret:
+        raise RuntimeError("MPESA_CONSUMER_KEY or MPESA_CONSUMER_SECRET is missing in Render settings")
+
     res = requests.get(
         f"{MPESA_BASE}/oauth/v1/generate?grant_type=client_credentials",
-        auth=(os.getenv("MPESA_CONSUMER_KEY"), os.getenv("MPESA_CONSUMER_SECRET")),
+        auth=(consumer_key, consumer_secret),
+        headers={"User-Agent": "Mozilla/5.0 (AquaLedger/1.0)"},
         timeout=20,
     )
-    res.raise_for_status()
+    if not res.ok:
+        raise RuntimeError(f"Safaricom OAuth HTTP {res.status_code}: {res.text[:200]}")
     return res.json()["access_token"]
+
 
 @csrf_exempt
 def initiate_stk_push(request):
