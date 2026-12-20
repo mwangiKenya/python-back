@@ -632,19 +632,29 @@ def _finalize_mpesa_payment(tx, receipt, paid_amount, result_desc="The service r
     tx.result_desc = result_desc
     tx.save()
 
-    # 2. Update Billings and log into Payments
-    with transaction.atomic():
-        billing = Billings.objects.select_for_update().get(id=tx.bill_id)
-        billing.paid = float(paid_amount) + float(billing.paid or 0)
-        billing.save(update_fields=["paid"])
-        billing.refresh_from_db(fields=["bal"])
+        # 2. Update Billings and log into Payments
+    try:
+        with transaction.atomic():
+            billing = Billings.objects.select_for_update().get(id=tx.bill_id)
+            billing.paid = float(paid_amount) + float(billing.paid or 0)
+            billing.save(update_fields=["paid"])
+            billing.refresh_from_db(fields=["bal"])
 
-        Payments.objects.create(
-            user_id=billing.user_id,
-            agency=billing.agency,
-            bill=(billing.bill or 0) + (billing.b_cd or 0) + (billing.penalty or 0),
-            paid=billing.paid,
-        )
+            total_bill = (
+                float(billing.bill or 0)
+                + float(billing.b_cd or 0)
+                + float(billing.penalty or 0)
+            )
+            Payments.objects.create(
+                user_id=billing.user_id,
+                agency=billing.agency,
+                bill=total_bill,
+                paid=billing.paid,
+            )
+    except Exception as e:
+        print(f"FINALIZE BILLING ERROR for bill_id={tx.bill_id}: {e}")
+        traceback.print_exc()
+
 
 
 @csrf_exempt
