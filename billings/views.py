@@ -646,6 +646,9 @@ def _finalize_mpesa_payment(tx, receipt, paid_amount, result_desc="The service r
                     + Decimal(str(billing.b_cd or 0))
                     + Decimal(str(billing.penalty or 0))
                 )
+
+                phone = billing.phone; paid = billing.paid; bal=billing.bal; name=billing.sms_name
+                send_bulk_sms([{'phone':phone,'message':f'Confirmed. Your payment of {paid_amount} has been recieved. Paid Ksh.{paid}. Bal Ksh.{bal}'}])
                 Payments.objects.create(
                     user_id=billing.user_id,
                     agency=billing.agency,
