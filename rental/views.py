@@ -14,6 +14,8 @@ def landlord_reg(request):
         phone = data.get('phone')
         email = data.get('email')
         print(f'Name: {fname} {sname}, phone: {phone}, email: {email}, id: {id_num}')
+        pas_t_u = phone[3:8]
+        print(f'Password: {pas_t_u}')
         return JsonResponse({'message': 'Account created successfully'}, status=200)
     except Exception as e:
         print('Failed to add landlord:', e)
