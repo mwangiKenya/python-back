@@ -572,12 +572,18 @@ def public_bill_detail(request, token):
 
 
 from django.conf import settings
+from zoneinfo import ZoneInfo
 
 MPESA_BASE = (
-    "https://safaricom.co.ke"
+    "https://" + "sandbox.safaricom.co.ke"
     if getattr(settings, "MPESA_ENV", "sandbox") == "sandbox"
-    else "https://safaricom.co.ke"
+    else "https://" + "api.safaricom.co.ke"
 )
+
+MPESA_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+    "Accept": "application/json",
+}
 
 def get_mpesa_token():
     consumer_key = settings.MPESA_CONSUMER_KEY.strip()
@@ -588,13 +594,12 @@ def get_mpesa_token():
     res = requests.get(
         f"{MPESA_BASE}/oauth/v1/generate?grant_type=client_credentials",
         auth=(consumer_key, consumer_secret),
-        headers={"User-Agent": "Mozilla/5.0 (AquaLedger/1.0)"},
+        headers=MPESA_HEADERS,
         timeout=20,
     )
     if not res.ok:
         raise RuntimeError(f"Safaricom OAuth HTTP {res.status_code}: {res.text[:200]}")
     return res.json()["access_token"]
-
 
 @csrf_exempt
 def initiate_stk_push(request):
@@ -610,9 +615,10 @@ def initiate_stk_push(request):
             return JsonResponse({"error": "Valid bill_id, phone, and amount (>= 1) required"}, status=400)
 
         billing = Billings.objects.get(id=bill_id)
-        shortcode = os.getenv("MPESA_SHORTCODE", "174379")
-        passkey = os.getenv("MPESA_PASSKEY")
-        timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
+        shortcode = settings.MPESA_SHORTCODE.strip() or "174379"
+        passkey = settings.MPESA_PASSKEY.strip()
+        nairobi_now = timezone.localtime(timezone.now(), ZoneInfo("Africa/Nairobi"))
+        timestamp = nairobi_now.strftime("%Y%m%d%H%M%S")
         password = base64.b64encode(f"{shortcode}{passkey}{timestamp}".encode()).decode()
 
         payload = {
@@ -624,7 +630,7 @@ def initiate_stk_push(request):
             "PartyA": phone,
             "PartyB": shortcode,
             "PhoneNumber": phone,
-            "CallBackURL": os.getenv("MPESA_CALLBACK_URL"),
+            "CallBackURL": settings.MPESA_CALLBACK_URL.strip(),
             "AccountReference": f"BILL-{billing.user_id}",
             "TransactionDesc": "Water Bill Payment",
         }
@@ -633,7 +639,7 @@ def initiate_stk_push(request):
         res = requests.post(
             f"{MPESA_BASE}/mpesa/stkpush/v1/processrequest",
             json=payload,
-            headers={"Authorization": f"Bearer {token}"},
+            headers={**MPESA_HEADERS, "Authorization": f"Bearer {token}"},
             timeout=30,
         )
         res_data = res.json()
@@ -653,65 +659,11 @@ def initiate_stk_push(request):
                 "checkout_request_id": res_data["CheckoutRequestID"],
             })
 
-        return JsonResponse({"error": res_data.get("errorMessage", "STK Push failed"), "raw": res_data}, status=400)
+        return JsonResponse(
+            {"error": res_data.get("errorMessage") or res_data.get("ResponseDescription") or "STK Push failed", "raw": res_data},
+            status=400,
+        )
     except Billings.DoesNotExist:
         return JsonResponse({"error": "Bill not found"}, status=404)
     except Exception as e:
         return JsonResponse({"error": str(e)}, status=500)
-
-@csrf_exempt
-def mpesa_callback(request):
-    if request.method != "POST":
-        return JsonResponse({"ResultCode": 0, "ResultDesc": "Accepted"})
-    try:
-        body = json.loads(request.body)
-        stk = body.get("Body", {}).get("stkCallback", {})
-        checkout_id = stk.get("CheckoutRequestID")
-        result_code = stk.get("ResultCode")
-        result_desc = stk.get("ResultDesc")
-
-        tx = MpesaTransaction.objects.filter(checkout_request_id=checkout_id).first()
-        if not tx:
-            return JsonResponse({"ResultCode": 0, "ResultDesc": "Transaction not found"})
-
-        if result_code == 0 and tx.status != "Completed":
-            items = {i["Name"]: i.get("Value") for i in stk.get("CallbackMetadata", {}).get("Item", [])}
-            paid_amount = Decimal(str(items.get("Amount", tx.amount)))
-            receipt = items.get("MpesaReceiptNumber", "")
-
-            with transaction.atomic():
-                tx.status = "Completed"
-                tx.mpesa_receipt = receipt
-                tx.result_desc = result_desc
-                tx.save()
-
-                billing = Billings.objects.select_for_update().get(id=tx.bill_id)
-                billing.paid = float(paid_amount) + float(billing.paid or 0)
-                billing.save(update_fields=["paid"])
-                billing.refresh_from_db(fields=["bal"])
-
-                Payments.objects.create(
-                    user_id=billing.user_id,
-                    agency=billing.agency,
-                    bill=(billing.bill or 0) + (billing.b_cd or 0) + (billing.penalty or 0),
-                    paid=billing.paid,
-                )
-        elif result_code != 0:
-            tx.status = "Failed"
-            tx.result_desc = result_desc
-            tx.save()
-
-        return JsonResponse({"ResultCode": 0, "ResultDesc": "Success"})
-    except Exception as e:
-        print("MPESA CALLBACK ERROR:", e)
-        return JsonResponse({"ResultCode": 0, "ResultDesc": "Handled"})
-
-def check_mpesa_status(request, checkout_id):
-    tx = MpesaTransaction.objects.filter(checkout_request_id=checkout_id).first()
-    if not tx:
-        return JsonResponse({"error": "Not found"}, status=404)
-    return JsonResponse({
-        "status": tx.status,
-        "receipt": tx.mpesa_receipt,
-        "message": tx.result_desc,
-    })
