@@ -528,7 +528,7 @@ def public_bill_detail(request, token):
         if bill.grp and str(bill.grp).strip():
             items = list(
                 Billings.objects.filter(agency=bill.agency, grp=bill.grp).values(
-                    "id", "sms_name", "prev_user", "cur_user", "units_used",
+                    "id", "sms_name","phone", "prev_user", "cur_user", "units_used",
                     "rate", "bill", "b_cd", "penalty", "to_pay", "paid", "bal"
                 )
             )
@@ -536,6 +536,7 @@ def public_bill_detail(request, token):
             items = [{
                 "id": bill.id,
                 "sms_name": bill.sms_name,
+                "phone": bill.phone,
                 "prev_user": bill.prev_user,
                 "cur_user": bill.cur_user,
                 "units_used": bill.units_used,
