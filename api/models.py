@@ -199,3 +199,16 @@ class Phones(models.Model):
     class Meta:
         db_table = 'phones'
         managed = False
+
+
+class Landlord(models.Model):
+    fname = models.CharField(max_length=30)
+    sname = models.CharField(max_length=30)
+    id_num = models.CharField(max_length=20)
+    phone = models.CharField(max_length=20)
+    email = models.CharField(max_length=100)
+    password = models.CharField(250)
+
+    class Meta:
+        db_table = 'landlord'
+        managed = False
