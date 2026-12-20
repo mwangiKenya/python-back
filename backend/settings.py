@@ -197,3 +197,13 @@ import os
 TALKSASA_API_URL = os.environ.get("TALKSASA_API_URL", "").strip().strip('"')
 TALKSASA_API_TOKEN = os.environ.get("TALKSASA_API_TOKEN", "").strip().strip('"')
 TALKSASA_SENDER_ID = os.environ.get("TALKSASA_SENDER_ID", "TALK-SASA").strip().strip('"')
+
+# =============================================================
+# MPESA DARAJA
+# =============================================================
+MPESA_ENV = os.environ.get("MPESA_ENV", "sandbox").strip().strip('"')
+MPESA_CONSUMER_KEY = os.environ.get("MPESA_CONSUMER_KEY", "").strip().strip('"')
+MPESA_CONSUMER_SECRET = os.environ.get("MPESA_CONSUMER_SECRET", "").strip().strip('"')
+MPESA_SHORTCODE = os.environ.get("MPESA_SHORTCODE", "174379").strip().strip('"')
+MPESA_PASSKEY = os.environ.get("MPESA_PASSKEY", "").strip().strip('"')
+MPESA_CALLBACK_URL = os.environ.get("MPESA_CALLBACK_URL", "").strip().strip('"')

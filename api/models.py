@@ -199,3 +199,20 @@ class Phones(models.Model):
     class Meta:
         db_table = 'phones'
         managed = False
+
+
+class MpesaTransaction(models.Model):
+    id = models.AutoField(primary_key=True)
+    bill_id = models.IntegerField()
+    agency = models.IntegerField()
+    phone = models.CharField(max_length=20)
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    checkout_request_id = models.CharField(max_length=100, unique=True)
+    merchant_request_id = models.CharField(max_length=100, null=True, blank=True)
+    mpesa_receipt = models.CharField(max_length=50, null=True, blank=True)
+    status = models.CharField(max_length=20, default="Pending")
+    result_desc = models.TextField(null=True, blank=True)
+
+    class Meta:
+        db_table = "mpesa_transactions"
+        managed = False
