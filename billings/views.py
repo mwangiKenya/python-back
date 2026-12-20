@@ -667,3 +667,61 @@ def initiate_stk_push(request):
         return JsonResponse({"error": "Bill not found"}, status=404)
     except Exception as e:
         return JsonResponse({"error": str(e)}, status=500)
+
+@csrf_exempt
+def mpesa_callback(request):
+    if request.method != "POST":
+        return JsonResponse({"ResultCode": 0, "ResultDesc": "Accepted"})
+    try:
+        body = json.loads(request.body)
+        stk = body.get("Body", {}).get("stkCallback", {})
+        checkout_id = stk.get("CheckoutRequestID")
+        result_code = stk.get("ResultCode")
+        result_desc = stk.get("ResultDesc")
+
+        tx = MpesaTransaction.objects.filter(checkout_request_id=checkout_id).first()
+        if not tx:
+            return JsonResponse({"ResultCode": 0, "ResultDesc": "Transaction not found"})
+
+        if result_code == 0 and tx.status != "Completed":
+            items = {i["Name"]: i.get("Value") for i in stk.get("CallbackMetadata", {}).get("Item", [])}
+            paid_amount = Decimal(str(items.get("Amount", tx.amount)))
+            receipt = items.get("MpesaReceiptNumber", "")
+
+            with transaction.atomic():
+                tx.status = "Completed"
+                tx.mpesa_receipt = receipt
+                tx.result_desc = result_desc
+                tx.save()
+
+                billing = Billings.objects.select_for_update().get(id=tx.bill_id)
+                billing.paid = float(paid_amount) + float(billing.paid or 0)
+                billing.save(update_fields=["paid"])
+                billing.refresh_from_db(fields=["bal"])
+
+                Payments.objects.create(
+                    user_id=billing.user_id,
+                    agency=billing.agency,
+                    bill=(billing.bill or 0) + (billing.b_cd or 0) + (billing.penalty or 0),
+                    paid=billing.paid,
+                )
+        elif result_code != 0:
+            tx.status = "Failed"
+            tx.result_desc = result_desc
+            tx.save()
+
+        return JsonResponse({"ResultCode": 0, "ResultDesc": "Success"})
+    except Exception as e:
+        print("MPESA CALLBACK ERROR:", e)
+        return JsonResponse({"ResultCode": 0, "ResultDesc": "Handled"})
+
+
+def check_mpesa_status(request, checkout_id):
+    tx = MpesaTransaction.objects.filter(checkout_request_id=checkout_id).first()
+    if not tx:
+        return JsonResponse({"error": "Not found"}, status=404)
+    return JsonResponse({
+        "status": tx.status,
+        "receipt": tx.mpesa_receipt,
+        "message": tx.result_desc,
+    })
