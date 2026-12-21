@@ -413,7 +413,7 @@ def _normalize_kenyan_phone(phone):
 
 def generate_bill_link(bill_id):
     token = signer.sign(str(bill_id))
-    return f"https://github.io{token}"
+    return f"https://mwangikenya.github.io/kasaraniRes/#/view-bill/{token}"
 
 
 def send_bulk_sms(customers):
