@@ -243,9 +243,6 @@ def create_bus_acc(request):
     try:
         if not name or not btype or not county or not town or not street or not phone or not email:
             return JsonResponse({"message":"Please fill all the details"})
-        bus = Agency.objects.filter(phone=phone,email=email).first()
-        if bus.phone or bus.email:
-            return JsonResponse({"message":"Details already registered on our system"})
         Agency.objects.create(
             name=name,
             btype=btype,
@@ -271,9 +268,6 @@ def create_owner_acc(request):
     try:
         if not phone or not name or not email or not desig:
             return JsonResponse({'message':'Could not load your data'})
-        acc = Bowner.objects.filter(phone=phone,email=email).first()
-        if acc.phone or acc.email:
-            return JsonResponse({"message":"Account already registered"})
         phn = phone[5:9]; pas = 'A'+phn+'qB'
         Bowner.objects.create(
             agency=agency.id,
