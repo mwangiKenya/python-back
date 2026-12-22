@@ -256,13 +256,15 @@ def create_bus_acc(request):
 def create_owner_acc(request):
     data = json.loads(request.body)
     agency = Agency.objects.filter(email=data.get("bemail")).first()
+    phone = data.get("phone")
+    phn = phone[5:9]; pas = 'A'+phn+'qB'
     Bowner.objects.create(
         agency=agency.id,
         name=data.get("oname"),
         phone=data.get("ophone"),
         email=data.get("oemail"),
         designation=data.get("designation"),
-        password=make_password(data.get("password")),
+        password=make_password(pas),
         role="admin",
     )
     return JsonResponse({"message": "Account created successifully"})
@@ -280,10 +282,11 @@ def create_bill_info(request):
         minbill=data.get("minbill"),
     )
     owner = Bowner.objects.filter(agency=agency.id).first()
+    pas = 'A'+owner.phone[5:9]+'qB'
     if owner and owner.phone:
         message = (
-            f"Dear {owner.name}, your account with AquaLedger has been created. "
-            "Login to proceed. Contact us on: 0705973203"
+            f"Dear {owner.name}, Welcome to AquaLedger. "
+            f"Use below details to login:\nUsername:{owner.email}\nPassword:{pas}.\nContact us on: 0705973203"
         )
         try:
             send_bulk_sms([{"phone": owner.phone, "message": message}])
