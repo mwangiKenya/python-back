@@ -35,12 +35,16 @@ def login_user(request):
         return JsonResponse({"error": str(e)}, status=500)
 @secured
 def total_bill(request):
-    total = Billings.objects.filter(agency=request.agency).aggregate(v=Sum('to_pay'))['v'] or 0
+    total = Billings.objects.filter(agency=request.agency).aggregate(v=Sum('bill'))['v'] or 0
     return JsonResponse({"total_bill": round(float(total), 2)})
 @secured
-def total_bal(request):
+def total_b_cd(request):
     total = Billings.objects.filter(agency=request.agency).aggregate(v=Sum('b_cd'))['v'] or 0
-    return JsonResponse({"total_bal": round(float(total), 2)})
+    return JsonResponse({"total_b_cd": round(float(total), 2)})
+@secured
+def penalty(request):
+    total = Billings.objects.filter(agency=request.agency).aggregate(v=Sum('penalty'))['v'] or 0
+    return JsonResponse({"penalty": round(float(total), 2)})
 @secured
 def total_paid(request):
     total = Billings.objects.filter(agency=request.agency).aggregate(v=Sum('paid'))['v'] or 0
