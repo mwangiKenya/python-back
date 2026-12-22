@@ -166,10 +166,14 @@ def sms_balance(request):
 @api("GET")
 @agency_required
 def bill(request):
-    rows = list(Billings.objects.filter(agency=request.agency, bal__gt=0).values(*BILL_FIELDS))
-    for row in rows:
-        row["penalty"] = float(row["penalty"] or 0)
-    return JsonResponse(rows, safe=False)
+    try:
+        rows = list(Billings.objects.filter(agency=request.agency, bal__gt=0).values(*BILL_FIELDS))
+        for row in rows:
+            row["penalty"] = float(row["penalty"] or 0)
+        return JsonResponse(rows, safe=False)
+    except Exception as e:
+        print('Failed to fetch bills: ', e)
+        return JsonResponse({'message':'failed to fetch'}, status=500)
 
 @api("GET")
 @agency_required

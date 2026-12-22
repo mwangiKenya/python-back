@@ -300,7 +300,7 @@ def create_bill_info(request):
     if owner and owner.phone:
         message = (
             f"Dear {owner.name}, Welcome to AquaLedger. "
-            f"Use below details to login:\nUsername:{owner.email}\nPassword:{pas}.\nContact us on: 0705973203"
+            f"Use below details to login:\nUsername:{owner.email}\nPassword:{pas}.\nChange password on login"
         )
         try:
             send_bulk_sms([{"phone": owner.phone, "message": message}])
