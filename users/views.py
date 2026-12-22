@@ -242,7 +242,7 @@ def create_bus_acc(request):
     street=data.get("address"); phone=data.get("bphone"); email=data.get("bemail")
     try:
         if not name or not btype or not county or not town or not street or not phone or not email:
-            return JsonResponse({"message":"Please fill all the details"})
+            return JsonResponse({"message":"Please fill all the details"}, status=500)
         Agency.objects.create(
             name=name,
             btype=btype,
@@ -256,7 +256,7 @@ def create_bus_acc(request):
         return JsonResponse({"message": "Business account created successifully"})
     except Exception as e:
         print('Failed to create the business account: ', e)
-        return JsonResponse({"message":"Failed to create your account"})
+        return JsonResponse({"message":"Failed to create your account"}, status=500)
 
 @csrf_exempt
 @allow("POST", "Method not allowed", 405)
@@ -267,7 +267,7 @@ def create_owner_acc(request):
     phone=data.get("ophone"); name=data.get("oname"); email=data.get("oemail"); desig=data.get("designation")
     try:
         if not phone or not name or not email or not desig:
-            return JsonResponse({'message':'Could not load your data'})
+            return JsonResponse({'message':'Could not load your data'}, status=500)
         phn = phone[5:9]; pas = 'A'+phn+'qB'
         Bowner.objects.create(
             agency=agency.id,
@@ -281,7 +281,7 @@ def create_owner_acc(request):
         return JsonResponse({"message": "Account created successifully"})
     except Exception as e:
         print('Failed to add personal account: ', e)
-        return JsonResponse({'message': 'Failed to create your personal account'})
+        return JsonResponse({'message': 'Failed to create your personal account'}, status=500)
 
 @csrf_exempt
 @allow("POST", "Method not allowed", 405)
