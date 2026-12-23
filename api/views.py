@@ -38,7 +38,6 @@ def total_bill(request):
     total = Billings.objects.filter(agency=request.agency).aggregate(v=Sum('bill'))['v'] or 0
     return JsonResponse({"total_bill": round(float(total), 2)})
 @secured
-@secured
 def penalty(request):
     total = Billings.objects.filter(agency=request.agency).aggregate(v=Sum('penalty'))['v'] or 0
     return JsonResponse({"penalty": round(float(total), 2)})
