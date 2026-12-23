@@ -208,3 +208,18 @@ MPESA_CONSUMER_SECRET = os.environ.get("MPESA_CONSUMER_SECRET", "").strip().stri
 MPESA_SHORTCODE = os.environ.get("MPESA_SHORTCODE", "174379").strip().strip('"')
 MPESA_PASSKEY = os.environ.get("MPESA_PASSKEY", "").strip().strip('"')
 MPESA_CALLBACK_URL = os.environ.get("MPESA_CALLBACK_URL", "").strip().strip('"')
+
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+        },
+    },
+    "root": {
+        "handlers": ["console"],
+        "level": "ERROR",
+    },
+}
