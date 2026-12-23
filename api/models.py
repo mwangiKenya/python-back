@@ -227,12 +227,13 @@ class Landlord(models.Model):
     email = models.CharField(max_length=100)
     gender = models.CharField(max_length=20)
     password = models.CharField(max_length=250)
-    otp = models.IntegerField(max_length=6, null=True, blank=True)
-    opt_expiry = models.DateTimeField(auto_now=True)
+    otp = models.CharField(max_length=6, null=True, blank=True)
+    otp_expiry = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         db_table = 'landlord'
         managed = False
+
 
 class RentPay(models.Model):
     id = models.AutoField(primary_key=True)
