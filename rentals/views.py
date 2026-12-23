@@ -123,9 +123,12 @@ def verify_otp(request):
         if not email or not otp:
             return JsonResponse({'message': 'Email and OTP are required'}, status=400)
         user = Landlord.objects.filter(email=email).first()
-        if not user or user.otp != otp:
+        if not user or str(user.otp) != otp:
             return JsonResponse({'message': 'Invalid OTP'}, status=400)
-        if not user.otp_expiry or timezone.now() > user.otp_expiry:
+        if not user.otp_expiry:
+            return JsonResponse({'message': 'OTP expired'}, status=400)
+        now = timezone.now().replace(tzinfo=None) if timezone.is_naive(user.otp_expiry) else timezone.now()
+        if now > user.otp_expiry:
             return JsonResponse({'message': 'OTP expired'}, status=400)
         user.otp = None
         user.otp_expiry = None
