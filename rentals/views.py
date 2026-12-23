@@ -109,7 +109,7 @@ def land_login(request):
         user.otp = code
         user.otp_expiry = timezone.now() + timedelta(minutes=5)
         user.save()
-        send_bulk_sms([user.phone], f"Your OTP is {code}. Valid for 5 minutes.")
+        send_bulk_sms([{'phone': user.phone, 'message': f"Your OTP is {code}. Valid for 5 minutes."}])
         return JsonResponse({'message': 'OTP sent', 'email': user.email}, status=200)
     except Exception as e:
         return JsonResponse({'message': str(e)}, status=500)
