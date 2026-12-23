@@ -17,7 +17,7 @@ def land_regst(request):
         return JsonResponse({'message':'Bad request'}, status = 400)
     try:
         data = json.loads(request.body)
-        fname=data.get('fname'); sname=data.get('sname'); id_num=data.get('id_number')
+        fname=data.get('fname'); sname=data.get('sname'); id_num=data.get('id_num')
         phone=data.get('phone'); email=data.get('email'); gender=data.get('gender')
         if not all([fname,sname,id_num,phone,email,gender]):
             return JsonResponse({'message':'All fields are required'}, status = 500)
