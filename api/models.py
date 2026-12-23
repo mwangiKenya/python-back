@@ -216,3 +216,98 @@ class MpesaTransaction(models.Model):
     class Meta:
         db_table = "mpesa_transactions"
         managed = False
+
+
+class Landlord(models.Model):
+    id = models.AutoField(primary_key=True)
+    fname = models.CharField(max_length=20)
+    sname = models.CharField(max_length=20)
+    id_num = models.CharField(max_length=20)
+    phone = models.CharField(max_length=20)
+    email = models.CharField(max_length=100)
+    gender = models.CharField(max_length=20)
+    password = models.CharField(max_length=250)
+    otp = models.IntegerField(max_length=6, null=True, blank=True)
+    opt_expiry = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'landlord'
+        managed = False
+
+class RentPay(models.Model):
+    id = models.AutoField(primary_key=True)
+    land = models.IntegerField()
+    mthd_type = models.CharField(max_length=20)
+    acc_num = models.CharField(max_length=20)
+    acc_name = models.CharField(max_length=20)
+    con_key = models.CharField(max_length=200)
+    con_secret = models.CharField(max_length=200)
+    passkey = models.CharField(max_length=200)
+
+    class Meta:
+        db_table = 'rentpay'
+        managed = False
+
+class Plot(models.Model):
+    id = models.AutoField(primary_key=True)
+    land = models.IntegerField()
+    name = models.CharField(max_length=20)
+    location = models.CharField(max_length=20)
+    stories = models.IntegerField()
+    rooms = models.IntegerField()
+    due_date = models.DateField()
+    latepen = models.DecimalField(max_digits=10, decimal_places=2)
+    serv_chg = models.DecimalField(max_digits=10, decimal_places=2)
+
+    class Meta:
+        db_table = 'plot'
+        managed = False
+
+class Tenant(models.Model):
+    id = models.AutoField(primary_key=True)
+    land = models.IntegerField()
+    fname = models.CharField(max_length=20)
+    sname = models.CharField(max_length=20)
+    id_num = models.CharField(max_length=20)
+    phone = models.CharField(max_length=20)
+    room = models.CharField(max_length=20)
+    room_t = models.CharField(max_length=20)
+    plot = models.IntegerField()
+    password = models.CharField(max_length=250)
+
+    class Meta:
+        db_table = 'tenant'
+        managed = False
+
+class TenRead(models.Model):
+    id = models.AutoField(primary_key=True)
+    tenant = models.IntegerField()
+    prev = models.IntegerField()
+    cur = models.IntegerField()
+    usage = models.IntegerField()
+    rate = models.DecimalField(max_digits=10, decimal_places=2)
+    bill = models.DecimalField(max_digits=10, decimal_places=2)
+
+    class Meta:
+        db_table = 'tenread'
+        managed = False
+
+class TenRent(models.Model):
+    id = models.AutoField(primary_key=True)
+    tenant = models.IntegerField()
+    rent = models.DecimalField(max_digits=10, decimal_places=2)
+    b_cd = models.DecimalField(max_digits=10, decimal_places=2)
+    penalty = models.DecimalField(max_digits=10, decimal_places=2)
+    water = models.DecimalField(max_digits=10,decimal_places=2)
+    serv_chg = models.DecimalField(max_digits=10, decimal_places=2)
+    to_pay = models.DecimalField(max_digits=10, decimal_places=2)
+    paid = models.DecimalField(max_digits=10, decimal_places=2)
+    bal = models.DecimalField(max_digits=10, decimal_places=2)
+    paid_date = models.DateField()
+    status = models.CharField(max_length=20)
+    sms_status = models.CharField(max_length=20)
+    sent_date = models.DateField()
+
+    class Meta:
+        db_table = 'tenrent'
+        managed = False

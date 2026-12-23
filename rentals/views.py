@@ -1,0 +1,135 @@
+from django.shortcuts import render
+from api.models import Landlord, RentPay, Plot, Tenant, TenRead, TenRent
+from django.views.decorators.csrf import csrf_exempt
+from django.http import JsonResponse, HttpRequest
+import json
+from billings.views import send_bulk_sms
+from django.contrib.auth.hashers import check_password, make_password
+from django.db import transaction
+import random
+from datetime import timedelta
+from django.utils import timezone
+
+#landlord registration
+@csrf_exempt
+def land_regst(request):
+    if request.method != 'POST':
+        return JsonResponse({'message':'Bad request'}, status = 400)
+    try:
+        data = json.loads(request.body)
+        fname=data.get('fname'); sname=data.get('sname'); id_num=data.get('id_number')
+        phone=data.get('phone'); email=data.get('email'); gender=data.get('gender')
+        if not all([fname,sname,id_num,phone,email,gender]):
+            return JsonResponse({'message':'All fields are required'}, status = 500)
+        pas='A'+phone[5:9]+'qK'
+        Landlord.objects.create(fname=fname,sname=sname,id_num=id_num,phone=phone,email=email,gender=gender,password=make_password(pas))
+        msg = f'Dear {fname}, Welcome to AquaLedger. User below details to login.\nUsername:{email}\nPassword:{pas}.\nChange your password on login.'
+        send_bulk_sms([{'phone':phone,'message':msg}])
+        return JsonResponse({'message':'Account created successifully'}, status = 200)
+    except Exception as e:
+        print('Failed to register landlord: ', e)
+        return JsonResponse({'message':'Failed to create the account'}, status = 500)
+
+#Add rent payment details
+@csrf_exempt
+def rent_pay_det(request):
+    if request.method != 'POST':
+        return JsonResponse({'message':'Bad request'}, status=400)
+    try:
+        data = json.loads(request.body)
+        landlord = Landlord.objects.filter(id=data.get('land')).first()
+        land = landlord.id
+        mthd_type=data.get('mthd_type'); acc_num=data.get('acc_num'); acc_name=data.get('acc_name')
+        if not all([mthd_type, acc_name, acc_num]):
+            return JsonResponse({'message':'All fields are required'}, status = 500)
+        RentPay.objects.create(land=land,mthd_type=mthd_type,acc_num=acc_num,acc_name=acc_name)
+        return JsonResponse({'message':'Payment details saves'}, status = 200)
+    except Exception as e:
+        print('Failed to save payment details: ', e)
+        return JsonResponse({'message':'Failed to save details'}, status = 500)
+
+#add plot details
+@csrf_exempt
+def add_plot(request):
+    if request.method != 'POST':
+        return JsonResponse({'message':'Bad request'}, status=400)
+    try:
+        data = json.loads(request.body)
+        landlord = Landlord.objects.filter(id=data.get('land')).first()
+        land = landlord.id
+        name=data.get('name'); location=data.get('location'); stories=data.get('stories')
+        rooms=data.get('rooms'); due_date=data.get('due_date'); latpen=data.get('latpen')
+        serv_chg=data.get('serv_chg')
+        if not all([land, name,location,stories,rooms,due_date,latpen,serv_chg]):
+            return JsonResponse({'message':'All fields are required'}, status=400)
+        Plot.objects.create(land=land,name=name,location=location,stories=stories,rooms=rooms,due_date=due_date,latpen=latpen,serv_chg=serv_chg)
+        return JsonResponse({'message':'Plot details saved'}, status=200)
+    except Exception as e:
+        print('Failed to add plot: ', e)
+        return JsonResponse({'message':'Failed to save plot data'}, status=500)
+
+#add tenants details
+@csrf_exempt
+def add_tenant(request):
+    if request.method != 'POST':
+        return JsonResponse({'message':'Bad request'}, status=400)
+    data = json.loads(request.body)
+    landlord = Landlord.objects.filter(id=data.get('land')).first()
+    land = landlord.id
+    plot = Plot.objects.filter(name=data.get('plot'),land=land).first()
+    plt=plot.id
+    fname=data.get('fname'); sname=data.get('sname'); id_num=data.get('id_num'); phone=data.get('phone')
+    room=data.get('room'); room_t=data.get('room_t'); land=land; plot=plt; rate=data.get('rate'); rent=data.get('rent')
+    pas='Jd'+phone[4:8]+'k'
+    check_p = Tenant.objects.filter(plot=plt,room=room).first()
+    if check_p:
+        return JsonResponse({'message':'The room is occupied'}, status=500)
+    try:
+        with transaction.atomic():
+            Tenant.objects.create(land=land,plot=plt,fname=fname,sname=sname,id_num=id_num,phone=phone,room=room,room_t=room_t,password=make_password(pas))
+            TenRead.objects.create(tenant=Tenant.id,prev=0,cur=0,rate=rate)
+            TenRent.objects.create(tenant=Tenant.id,serv_chg=plot.serv_chg)
+        return JsonResponse({'message':'Tenant added successifully'}, status=200)
+    except Exception as e:
+        print('Failed to add tenant: ', e)
+        return JsonResponse({'message':'Failed to add tenant'}, status = 500)
+
+@csrf_exempt
+def land_login(request):
+    try:
+        data = json.loads(request.body)
+        email = data.get('email')
+        password = data.get('password')
+        if not email or not password:
+            return JsonResponse({'message': 'Email and Password are required'}, status=400)
+        user = Landlord.objects.filter(email=email).first()
+        if not user or not check_password(password, user.password):
+            return JsonResponse({'message': 'Invalid credentials'}, status=401)
+        code = str(random.randint(100000, 999999))
+        user.otp = code
+        user.otp_expiry = timezone.now() + timedelta(minutes=5)
+        user.save()
+        send_bulk_sms([user.phone], f"Your OTP is {code}. Valid for 5 minutes.")
+        return JsonResponse({'message': 'OTP sent', 'email': user.email}, status=200)
+    except Exception as e:
+        return JsonResponse({'message': str(e)}, status=500)
+
+@csrf_exempt
+def verify_otp(request):
+    try:
+        data = json.loads(request.body)
+        email = data.get('email')
+        otp = str(data.get('otp', '')).strip()
+        if not email or not otp:
+            return JsonResponse({'message': 'Email and OTP are required'}, status=400)
+        user = Landlord.objects.filter(email=email).first()
+        if not user or user.otp != otp:
+            return JsonResponse({'message': 'Invalid OTP'}, status=400)
+        if not user.otp_expiry or timezone.now() > user.otp_expiry:
+            return JsonResponse({'message': 'OTP expired'}, status=400)
+        user.otp = None
+        user.otp_expiry = None
+        user.save()
+        return JsonResponse({'message': 'Login successful', 'user_id': user.id}, status=200)
+    except Exception as e:
+        return JsonResponse({'message': str(e)}, status=500)
