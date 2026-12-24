@@ -256,7 +256,7 @@ class Plot(models.Model):
     location = models.CharField(max_length=20)
     stories = models.IntegerField()
     rooms = models.IntegerField()
-    due_date = models.DateField()
+    due_date = models.IntegerField()
     latepen = models.DecimalField(max_digits=10, decimal_places=2)
     serv_chg = models.DecimalField(max_digits=10, decimal_places=2)
 

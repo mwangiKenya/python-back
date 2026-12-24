@@ -61,7 +61,7 @@ def add_plot(request):
         serv_chg=data.get('serv_chg')
         if not all([land, name,location,stories,rooms,due_date,latpen,serv_chg]):
             return JsonResponse({'message':'All fields are required'}, status=400)
-        Plot.objects.create(land=land,name=name,location=location,stories=stories,rooms=rooms,due_date=due_date,latpen=latpen,serv_chg=serv_chg)
+        Plot.objects.create(land=land,name=name,location=location,stories=stories,rooms=rooms,due_date=due_date,latepen=latpen,serv_chg=serv_chg)
         return JsonResponse({'message':'Plot details saved'}, status=200)
     except Exception as e:
         print('Failed to add plot: ', e)
