@@ -283,6 +283,7 @@ class Tenant(models.Model):
 class TenRead(models.Model):
     id = models.AutoField(primary_key=True)
     tenant = models.IntegerField()
+    land = models.IntegerField()
     prev = models.IntegerField()
     cur = models.IntegerField()
     #usage = models.IntegerField(auto_created=True)
@@ -296,6 +297,7 @@ class TenRead(models.Model):
 class TenRent(models.Model):
     id = models.AutoField(primary_key=True)
     tenant = models.IntegerField()
+    land = models.IntegerField()
     rent = models.DecimalField(max_digits=10, decimal_places=2)
     b_cd = models.DecimalField(max_digits=10, decimal_places=2)
     penalty = models.DecimalField(max_digits=10, decimal_places=2)
