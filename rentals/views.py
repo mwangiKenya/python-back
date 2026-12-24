@@ -74,8 +74,11 @@ def add_tenant(request):
         return JsonResponse({'message':'Bad request'}, status=400)
     data = json.loads(request.body)
     land = data.get('land')
-    plot = Plot.objects.filter(name=data.get('plot'),land=land).first()
-    plt=plot.id
+    plot_name = (data.get('plot') or '').strip()
+    plot_obj = Plot.objects.filter(name__iexact=plot_name, land=land).first()
+    if not plot_obj:
+        return JsonResponse({'message': f'Plot "{plot_name}" not found'}, status=404)
+    plt=plot_obj.id
     fname=data.get('fname'); sname=data.get('sname'); id_num=data.get('id_num'); phone=data.get('phone')
     room=data.get('room'); room_t=data.get('room_t'); land=land; plot=plt; rate=data.get('rate'); rent=data.get('rent')
     pas='Jd'+phone[4:8]+'k'
@@ -84,8 +87,7 @@ def add_tenant(request):
         return JsonResponse({'message':'The room is occupied'}, status=500)
     try:
         with transaction.atomic():
-            Tenant.objects.create(land=land,plot=plt,fname=fname,sname=sname,id_num=id_num,phone=phone,room=room,room_t=room_t,password=make_password(pas))
-            tnt=Tenant.objects.filter(id_num=id_num,land=land,plot=plot)
+            tnt = Tenant.objects.create(land=land,plot=plt,fname=fname,sname=sname,id_num=id_num,phone=phone,room=room,room_t=room_t,password=make_password(pas))
             TenRead.objects.create(tenant=tnt.id,prev=0,cur=0,rate=rate)
             TenRent.objects.create(tenant=tnt.id,rent=rent,serv_chg=plot.serv_chg)
         return JsonResponse({'message':'Tenant added successifully'}, status=200)
