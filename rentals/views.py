@@ -55,8 +55,7 @@ def add_plot(request):
         return JsonResponse({'message':'Bad request'}, status=400)
     try:
         data = json.loads(request.body)
-        landlord = Landlord.objects.filter(id=data.get('land')).first()
-        land = landlord.id
+        land = data.get('land')
         name=data.get('name'); location=data.get('location'); stories=data.get('stories')
         rooms=data.get('rooms'); due_date=data.get('due_date'); latpen=data.get('latpen')
         serv_chg=data.get('serv_chg')
