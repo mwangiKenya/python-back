@@ -314,3 +314,31 @@ class TenRent(models.Model):
     class Meta:
         db_table = 'tenrent'
         managed = False
+
+class TenDraft(models.Model):
+    id = models.AutoField(primary_key=True)
+    tenant = models.IntegerField()
+    land = models.IntegerField()
+    plot = models.IntegerField()
+    prev = models.IntegerField()
+    cur = models.IntegerField()
+    rate = models.DecimalField(max_digits=10, decimal_places=2)
+
+    class Meta:
+        db_table = 'ten_draft'
+        managed = False
+
+class TenBill(models.Model):
+    id = models.AutoField(primary_key=True)
+    tenant = models.IntegerField()
+    land = models.IntegerField()
+    plot = models.IntegerField()
+    prev = models.IntegerField()
+    cur = models.IntegerField()
+    rate = models.DecimalField(max_digits=10, decimal_places=2)
+    b_cd = models.DecimalField(max_digits=10, decimal_places=2)
+    paid = models.DecimalField(max_digits=10, decimal_places=2)
+
+    class Meta:
+        db_table = 'ten_bill'
+        managed = False
