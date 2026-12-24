@@ -73,8 +73,7 @@ def add_tenant(request):
     if request.method != 'POST':
         return JsonResponse({'message':'Bad request'}, status=400)
     data = json.loads(request.body)
-    landlord = Landlord.objects.filter(id=data.get('land')).first()
-    land = landlord.id
+    land = data.get('land')
     plot = Plot.objects.filter(name=data.get('plot'),land=land).first()
     plt=plot.id
     fname=data.get('fname'); sname=data.get('sname'); id_num=data.get('id_num'); phone=data.get('phone')
