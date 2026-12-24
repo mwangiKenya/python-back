@@ -89,7 +89,7 @@ def add_tenant(request):
         with transaction.atomic():
             tnt = Tenant.objects.create(land=land,plot=plt,fname=fname,sname=sname,id_num=id_num,phone=phone,room=room,room_t=room_t,password=make_password(pas))
             TenRead.objects.create(tenant=tnt.id,land=land,prev=0,cur=0,rate=rate)
-            TenRent.objects.create(tenant=tnt.id,land=land,rent=rent,serv_chg=plot.serv_chg)
+            TenRent.objects.create(tenant=tnt.id,land=land,rent=rent,serv_chg=plot_obj.serv_chg)
         return JsonResponse({'message':'Tenant added successifully'}, status=200)
     except Exception as e:
         print('Failed to add tenant: ', e)
