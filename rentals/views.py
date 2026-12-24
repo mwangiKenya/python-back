@@ -76,6 +76,7 @@ def add_tenant(request):
     land = data.get('land')
     plot_name = (data.get('plot') or '').strip()
     plot_obj = Plot.objects.filter(name__iexact=plot_name, land=land).first()
+    print(f'Plot name: {plot_name}')
     if not plot_obj:
         return JsonResponse({'message': f'Plot "{plot_name}" not found'}, status=404)
     plt=plot_obj.id
