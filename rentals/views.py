@@ -164,7 +164,7 @@ def read_tenants(request, landlord):
         return JsonResponse({'message':'Bad request'}, status=400)
     try:
         tenant = Tenant.objects.filter(land=landlord)
-        data = list(tenant.values('id','fname','sname','id_num','phone','room','room_t'))
+        data = list(tenant.values('id','fname','sname','id_num','phone','room','room_t','plot__name'))
         return JsonResponse(data, safe=False)
     except Exception as e:
         print('Failed to load tenants', e)
