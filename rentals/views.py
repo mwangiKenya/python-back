@@ -151,7 +151,8 @@ def read_plot(request, landlord):
         return JsonResponse({'message':'Bad request'}, status=400)
     try:
        result = Plot.objects.filter(land=landlord)
-       return Response(list(result.values('id','name','location','stories','rooms','due_date','latepen','serv_chg')))
+       data = list(result.values('id','name','location','stories','rooms','due_date','latepen','serv_chg'))
+       return JsonResponse(data, safe=False)
     except Exception as e:
         print('Failed to load plots: ', e)
         return JsonResponse({'message':'Failed to load plots'}, status=500)
