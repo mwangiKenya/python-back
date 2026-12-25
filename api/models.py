@@ -273,7 +273,7 @@ class Tenant(models.Model):
     phone = models.CharField(max_length=20)
     room = models.CharField(max_length=20)
     room_t = models.CharField(max_length=20)
-    plot = models.IntegerField()
+    plot = models.ForeignKey(Plot, on_delete=models.DO_NOTHING, db_column='plot')
     password = models.CharField(max_length=250)
 
     class Meta:
