@@ -9,6 +9,7 @@ from django.db import transaction
 import random
 from datetime import timedelta
 from django.utils import timezone
+from rest_framework.response import Response
 
 #landlord registration
 @csrf_exempt
@@ -140,3 +141,65 @@ def verify_otp(request):
         return JsonResponse({'message': 'Login successful', 'user_id': user.id}, status=200)
     except Exception as e:
         return JsonResponse({'message': str(e)}, status=500)
+
+
+#===============fetch data====================================
+#fetch plots
+@csrf_exempt
+def read_plot(request):
+    if request.method != 'GET':
+        return JsonResponse({'message':'Bad request'}, status=400)
+    try:
+       result = Plot.objects.filter(land=request.land)
+       return Response(list(result.values('id','name','location','stories','rooms','due_date','latepen','serv_chg')))
+    except Exception as e:
+        print('Failed to load plots: ', e)
+        return JsonResponse({'message':'Failed to load plots'}, status=500)
+
+#fetch tenants
+@csrf_exempt
+def read_tenants(request):
+    if request.method != 'GET':
+        return JsonResponse({'message':'Bad request'}, status=400)
+    try:
+        tenant = Tenant.objects.filter(land=request.land)
+        return Response(list(tenant.values('fname','sname','id_num','phone','room','room_t')))
+    except Exception as e:
+        print('Failed to load tenants', e)
+        return JsonResponse({'message':'Failed to load tenants'}, status = 500)
+
+#read draft readings
+@csrf_exempt
+def read_draft(request):
+    if request.method != 'GET':
+        return JsonResponse({'message':'Bad request'}, status = 400)
+    try:
+        result = TenDraft.objects.filter(land = request.land)
+        return Response(list(result.values('tenant','prev','cur','rate')))
+    except Exception as e:
+        print('Failed to load draft bills', e)
+        return JsonResponse({'message':'Failed to load draft bills'}, status = 500)
+
+#read live readings
+@csrf_exempt
+def read_live_read(request):
+    if request.method != 'GET':
+        return JsonResponse({'message':'Bad Request'}, status = 400)
+    try:
+        result = TenRead.objects.filter(land = request.land)
+        return Response(list(result.values('tenant','prev','cur','usage',)))
+    except Exception as e:
+        print('Failed to load readings: ', e)
+        return JsonResponse({'message':'Failed to load readings'}, status = 500)
+
+#read live bills
+@csrf_exempt
+def read_bills(request):
+    if request.method != 'GET':
+        return JsonResponse({'message':'Bad request'}, status = 400)
+    try:
+        result = TenBill.objects.filter(land = request.land)
+        return Response(list(result.values('tenant','plot','prev','cur','rate','bill','b_cd','to_pay','paid','bal')))
+    except Exception as e:
+        print('Failed to load bills: ', e)
+        return JsonResponse({'message':'Failed to load bills'}, status = 500)
