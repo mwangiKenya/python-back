@@ -177,7 +177,7 @@ def read_draft(request, landlord):
         return JsonResponse({'message':'Bad request'}, status = 400)
     try:
         result = TenDraft.objects.filter(land = landlord)
-        data = list(result.values('tenant','prev','cur','rate','tenant__fname','tenant_sname'))
+        data = list(result.values('tenant','prev','cur','rate','tenant__fname','tenant__sname'))
         return JsonResponse(data, safe=False)
     except Exception as e:
         print('Failed to load draft bills', e)
