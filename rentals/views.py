@@ -172,36 +172,39 @@ def read_tenants(request, landlord):
 
 #read draft readings
 @csrf_exempt
-def read_draft(request):
+def read_draft(request, landlord):
     if request.method != 'GET':
         return JsonResponse({'message':'Bad request'}, status = 400)
     try:
-        result = TenDraft.objects.filter(land = request.land)
-        return Response(list(result.values('tenant','prev','cur','rate')))
+        result = TenDraft.objects.filter(land = landlord)
+        data = list(result.values('tenant','prev','cur','rate','tenant__fname','tenant_sname'))
+        return JsonResponse(data, safe=False)
     except Exception as e:
         print('Failed to load draft bills', e)
         return JsonResponse({'message':'Failed to load draft bills'}, status = 500)
 
 #read live readings
 @csrf_exempt
-def read_live_read(request):
+def read_live_read(request, landlord):
     if request.method != 'GET':
         return JsonResponse({'message':'Bad Request'}, status = 400)
     try:
-        result = TenRead.objects.filter(land = request.land)
-        return Response(list(result.values('tenant','prev','cur','usage',)))
+        result = TenRead.objects.filter(land = landlord)
+        data = list(result.values('tenant','prev','cur','usage','tenant__fname','tenant__sname'))
+        return JsonResponse(data, safe=False)
     except Exception as e:
         print('Failed to load readings: ', e)
         return JsonResponse({'message':'Failed to load readings'}, status = 500)
 
 #read live bills
 @csrf_exempt
-def read_bills(request):
+def read_bills(request, landlord):
     if request.method != 'GET':
         return JsonResponse({'message':'Bad request'}, status = 400)
     try:
         result = TenBill.objects.filter(land = request.land)
-        return Response(list(result.values('tenant','plot','prev','cur','rate','bill','b_cd','to_pay','paid','bal')))
+        data = list(result.values('tenant','plot','prev','cur','rate','bill','b_cd','to_pay','paid','bal','tenant__fname','tenant__sname'))
+        return JsonResponse(data, safe=False)
     except Exception as e:
         print('Failed to load bills: ', e)
         return JsonResponse({'message':'Failed to load bills'}, status = 500)
