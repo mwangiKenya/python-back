@@ -150,7 +150,7 @@ def read_plot(request):
     if request.method != 'GET':
         return JsonResponse({'message':'Bad request'}, status=400)
     try:
-       result = Plot.objects.filter(land=request.land)
+       result = Plot.objects.filter(land=request.landlord)
        return Response(list(result.values('id','name','location','stories','rooms','due_date','latepen','serv_chg')))
     except Exception as e:
         print('Failed to load plots: ', e)
