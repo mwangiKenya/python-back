@@ -317,7 +317,7 @@ class TenRent(models.Model):
 
 class TenDraft(models.Model):
     id = models.AutoField(primary_key=True)
-    tenant = models.IntegerField()
+    tenant = models.ForeignKey(Tenant, on_delete=models.DO_NOTHING, db_column='tenant')
     land = models.IntegerField()
     plot = models.IntegerField()
     prev = models.IntegerField()
