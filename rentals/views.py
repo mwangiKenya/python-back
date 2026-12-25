@@ -159,12 +159,13 @@ def read_plot(request, landlord):
 
 #fetch tenants
 @csrf_exempt
-def read_tenants(request):
+def read_tenants(request, landlord):
     if request.method != 'GET':
         return JsonResponse({'message':'Bad request'}, status=400)
     try:
-        tenant = Tenant.objects.filter(land=request.land)
-        return Response(list(tenant.values('fname','sname','id_num','phone','room','room_t')))
+        tenant = Tenant.objects.filter(land=landlord)
+        data = list(tenant.values('id','fname','sname','id_num','phone','room','room_t'))
+        return JsonResponse(data, safe=False)
     except Exception as e:
         print('Failed to load tenants', e)
         return JsonResponse({'message':'Failed to load tenants'}, status = 500)

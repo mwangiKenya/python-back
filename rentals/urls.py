@@ -8,4 +8,5 @@ urlpatterns = [
     path('add-plot/', views.add_plot, name='add_plot'),
     path('add-tenant/', views.add_tenant, name='add_tenant'),
     path('read-plots/<int:landlord>/', views.read_plot, name='read_plot'),
+    path('read-tenants/<int:landlord>/', views.read_tenants, name='read_tenants'),
 ]
