@@ -7,5 +7,5 @@ urlpatterns = [
     path('verify-land-otp/', views.verify_otp, name='verify_otp'),
     path('add-plot/', views.add_plot, name='add_plot'),
     path('add-tenant/', views.add_tenant, name='add_tenant'),
-    path('read-plots/<int:land>/', views.add_plot, name='read_plot'),
+    path('read-plots/<int:land>/', views.read_plot, name='read_plot'),
 ]
