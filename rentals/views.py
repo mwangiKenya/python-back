@@ -146,11 +146,11 @@ def verify_otp(request):
 #===============fetch data====================================
 #fetch plots
 @csrf_exempt
-def read_plot(request):
+def read_plot(request, landlord):
     if request.method != 'GET':
         return JsonResponse({'message':'Bad request'}, status=400)
     try:
-       result = Plot.objects.filter(land=request.landlord)
+       result = Plot.objects.filter(land=landlord)
        return Response(list(result.values('id','name','location','stories','rooms','due_date','latepen','serv_chg')))
     except Exception as e:
         print('Failed to load plots: ', e)
