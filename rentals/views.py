@@ -233,7 +233,7 @@ def download_draft(request, landlord):
     if request.method != 'GET':
         return JsonResponse({'message': 'Bad request'}, status=400)
     START_ROW = 3
-    COLUMNS = {'A': 'tenant__room', 'B': 'prev', 'C': None}
+    COLUMNS = {'A':'tenant__plot__name','B': 'tenant__room', 'C': 'prev', 'D': None}
     try:
         fields = [f for f in COLUMNS.values() if f]
         rows = TenDraft.objects.filter(land=landlord).values(*fields)
@@ -256,8 +256,8 @@ def upload_draft(request, landlord):
     if request.method != 'POST' or 'file' not in request.FILES:
         return JsonResponse({'message': 'Invalid request'}, status=400)
     START_ROW = 3
-    HOUSE_COL = 'A'
-    CUR_COL = 'C'
+    HOUSE_COL = 'B'
+    CUR_COL = 'D'
     try:
         ws = openpyxl.load_workbook(request.FILES['file'], data_only=True).active
         for r in range(START_ROW, ws.max_row + 1):
