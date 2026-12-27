@@ -13,6 +13,8 @@ from rest_framework.response import Response
 from django.db.models.expressions import RawSQL
 import os, openpyxl
 from django.conf import settings
+import openpyxl
+
 
 #landlord registration
 @csrf_exempt
@@ -245,4 +247,23 @@ def download_draft(request, landlord):
         return response
     except Exception as e:
         print('Failed to get template: ', e)
+        return JsonResponse({'message': str(e)}, status=500)
+
+
+@csrf_exempt
+def upload_draft(request, landlord):
+    if request.method != 'POST' or 'file' not in request.FILES:
+        return JsonResponse({'message': 'Invalid request'}, status=400)
+    START_ROW = 3
+    HOUSE_COL = 'A'
+    CUR_COL = 'C'
+    try:
+        ws = openpyxl.load_workbook(request.FILES['file'], data_only=True).active
+        for r in range(START_ROW, ws.max_row + 1):
+            house = ws[f'{HOUSE_COL}{r}'].value
+            cur = ws[f'{CUR_COL}{r}'].value
+            if house is not None and cur is not None:
+                TenDraft.objects.filter(land=landlord, tenant__house_no=house).update(cur=cur)
+        return JsonResponse({'message': 'Readings updated'})
+    except Exception as e:
         return JsonResponse({'message': str(e)}, status=500)
