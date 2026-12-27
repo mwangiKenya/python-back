@@ -266,4 +266,5 @@ def upload_draft(request, landlord):
                 TenDraft.objects.filter(land=landlord, tenant__house_no=house).update(cur=cur)
         return JsonResponse({'message': 'Readings updated'})
     except Exception as e:
+        print('Failed to save file: ', e)
         return JsonResponse({'message': str(e)}, status=500)
