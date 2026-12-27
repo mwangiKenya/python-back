@@ -277,6 +277,7 @@ class Tenant(models.Model):
     password = models.CharField(max_length=250)
 
     class Meta:
+        ordering = ["id"]
         db_table = 'tenant'
         managed = False
 
@@ -291,6 +292,7 @@ class TenRead(models.Model):
     #bill = models.DecimalField(max_digits=10, decimal_places=2)
 
     class Meta:
+        ordering = ["tenant"]
         db_table = 'tenread'
         managed = False
 
@@ -312,6 +314,7 @@ class TenRent(models.Model):
     sent_date = models.DateField()
 
     class Meta:
+        ordering = ["tenant"]
         db_table = 'tenrent'
         managed = False
 
@@ -325,6 +328,7 @@ class TenDraft(models.Model):
     rate = models.DecimalField(max_digits=10, decimal_places=2)
 
     class Meta:
+        ordering = ["tenant"]
         db_table = 'ten_draft'
         managed = False
 
@@ -340,6 +344,7 @@ class TenBill(models.Model):
     paid = models.DecimalField(max_digits=10, decimal_places=2)
 
     class Meta:
+        ordering = ["tenant"]
         db_table = 'ten_bill'
         managed = False
 
