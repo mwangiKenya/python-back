@@ -1,7 +1,7 @@
 from django.shortcuts import render
 from api.models import Landlord, RentPay, Plot, Tenant, TenRead, TenRent, TenBill, TenDraft
 from django.views.decorators.csrf import csrf_exempt
-from django.http import JsonResponse, HttpRequest
+from django.http import JsonResponse, HttpRequest, HttpResponse
 import json
 from billings.views import send_bulk_sms
 from django.contrib.auth.hashers import check_password, make_password
@@ -11,7 +11,8 @@ from datetime import timedelta
 from django.utils import timezone
 from rest_framework.response import Response
 from django.db.models.expressions import RawSQL
-
+import os, openpyxl
+from django.conf import settings
 
 #landlord registration
 @csrf_exempt
@@ -221,3 +222,26 @@ def read_bills(request, landlord):
     except Exception as e:
         print('Failed to load bills: ', e)
         return JsonResponse({'message':'Failed to load bills'}, status = 500)
+
+
+
+@csrf_exempt
+def download_draft(request, landlord):
+    if request.method != 'GET':
+        return JsonResponse({'message': 'Bad request'}, status=400)
+    START_ROW = 3
+    COLUMNS = {'A': 'tenant__house_no', 'B': 'prev', 'C': None}
+    try:
+        fields = [f for f in COLUMNS.values() if f]
+        rows = TenDraft.objects.filter(land=landlord).values(*fields)
+        wb = openpyxl.load_workbook(os.path.join(settings.BASE_DIR, 'templates', 'tenread.xlsx'))
+        ws = wb.active
+        for i, row in enumerate(rows, start=START_ROW):
+            for col, field in COLUMNS.items():
+                ws[f'{col}{i}'] = row[field] if field else None
+        response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        response['Content-Disposition'] = 'attachment; filename="tenread.xlsx"'
+        wb.save(response)
+        return response
+    except Exception as e:
+        return JsonResponse({'message': str(e)}, status=500)
