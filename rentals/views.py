@@ -211,7 +211,7 @@ def read_bills(request, landlord):
     if request.method != 'GET':
         return JsonResponse({'message':'Bad request'}, status = 400)
     try:
-        result = TenBill.objects.filter(land = request.land)
+        result = TenBill.objects.filter(land = landlord)
         data = list(result.values('tenant','plot','prev','cur','rate','bill','b_cd','to_pay','paid','bal','tenant__fname','tenant__sname'))
         return JsonResponse(data, safe=False)
     except Exception as e:
