@@ -94,7 +94,7 @@ def add_tenant(request):
         return JsonResponse({'message':'The room is occupied'}, status=500)
     try:
         with transaction.atomic():
-            tnt = Tenant.objects.create(land=land,plot=plt,fname=fname,sname=sname,id_num=id_num,phone=phone,room=room,room_t=room_t,password=make_password(pas))
+            tnt = Tenant.objects.create(land=land,plot=plot_obj,fname=fname,sname=sname,id_num=id_num,phone=phone,room=room,room_t=room_t,password=make_password(pas))
             TenRead.objects.create(tenant=tnt.id,land=land,prev=0,cur=0,rate=rate)
             TenRent.objects.create(tenant=tnt.id,land=land,rent=rent,serv_chg=plot_obj.serv_chg)
             TenDraft.objects.create(tenant=tnt.id,land=land,plot=plt,prev=0,cur=0,rate=rate)
