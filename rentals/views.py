@@ -15,6 +15,7 @@ import os, openpyxl
 from django.conf import settings
 import openpyxl
 from django.db.models import F
+from decimal import Decimal
 
 #landlord registration
 @csrf_exempt
@@ -364,5 +365,16 @@ def generate_bills(request, landlord):
                 ).update(prev=d.prev, cur=d.cur)
 
         return JsonResponse({'message': f'Generated bills for {updated} tenants'})
+    except Exception as e:
+        return JsonResponse({'message': str(e)}, status=500)
+
+@csrf_exempt
+def update_paid(request, pk):
+    if request.method != 'POST':
+        return JsonResponse({'message': 'Bad request'}, status=400)
+    try:
+        amt = Decimal(str(json.loads(request.body).get('paid') or 0))
+        TenBill.objects.filter(id=pk).update(paid=F('paid') + amt)
+        return JsonResponse({'message': 'Saved'})
     except Exception as e:
         return JsonResponse({'message': str(e)}, status=500)
