@@ -1,5 +1,5 @@
 from django.shortcuts import render
-from api.models import Landlord, RentPay, Plot, Tenant, TenRead, TenRent, TenBill, TenDraft
+from api.models import Landlord, RentPay, Plot, Tenant, TenRead, TenRent, TenBill, TenDraft, TenDates
 from django.views.decorators.csrf import csrf_exempt
 from django.http import JsonResponse, HttpRequest, HttpResponse
 import json
@@ -378,3 +378,23 @@ def update_paid(request, pk):
         return JsonResponse({'message': 'Saved'})
     except Exception as e:
         return JsonResponse({'message': str(e)}, status=500)
+
+@csrf_exempt
+def ten_dates(request, landlord):
+    if request.method == 'GET':
+        obj = TenDates.objects.filter(land_id=landlord).values('read_date', 'due_date').first()
+        return JsonResponse(obj or {})
+    if request.method == 'POST':
+        try:
+            body = json.loads(request.body)
+            TenDates.objects.update_or_create(
+                land_id=landlord,
+                defaults={
+                    'read_date': body.get('read_date'),
+                    'due_date': body.get('due_date'),
+                }
+            )
+            return JsonResponse({'message': 'Dates saved'})
+        except Exception as e:
+            return JsonResponse({'message': str(e)}, status=500)
+    return JsonResponse({'message': 'Bad request'}, status=400)

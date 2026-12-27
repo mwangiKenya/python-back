@@ -342,3 +342,13 @@ class TenBill(models.Model):
     class Meta:
         db_table = 'ten_bill'
         managed = False
+
+class TenDates(models.Model):
+    id = models.AutoField(primary_key=True)
+    land = models.ForeignKey(Landlord, on_delete=models.DO_NOTHING, db_column='land')
+    read_date = models.DateTimeField()
+    due_date = models.DateTimeField()
+
+    class Meta:
+        db_table = 'ten_dates'
+        managed = False

@@ -20,4 +20,5 @@ urlpatterns = [
     path('delete-tenant/<int:pk>/', views.delete_tenant, name='delete_tenant'),
     path('generate-bills/<int:landlord>/', views.generate_bills, name='generate_bills'),
     path('update-paid/<int:pk>/', views.update_paid, name='update_paid'),
+    path('ten-dates/<int:landlord>/', views.ten_dates, name='ten_dates'),
 ]
