@@ -294,3 +294,51 @@ def shift_readings(request, landlord):
     except Exception as e:
         print('Failed to shift readings: ', e)
         return JsonResponse({'message': str(e)}, status=500)
+
+@csrf_exempt
+def update_tenant(request, pk):
+    if request.method != 'POST':
+        return JsonResponse({'message': 'Bad request'}, status=400)
+    data = json.loads(request.body)
+    land = data.get('land')
+    plot_name = (data.get('plot__name') or data.get('plot') or '').strip()
+    plot_obj = Plot.objects.filter(name__iexact=plot_name, land=land).first()
+    if not plot_obj:
+        return JsonResponse({'message': f'Plot "{plot_name}" not found'}, status=404)
+    room = data.get('room')
+    if Tenant.objects.filter(plot=plot_obj, room=room).exclude(id=pk).exists():
+        return JsonResponse({'message': 'The room is occupied'}, status=400)
+    try:
+        with transaction.atomic():
+            Tenant.objects.filter(id=pk).update(
+                fname=data.get('fname'),
+                sname=data.get('sname'),
+                id_num=data.get('id_num'),
+                phone=data.get('phone'),
+                plot=plot_obj,
+                room=room,
+                room_t=data.get('room_t'),
+            )
+            TenDraft.objects.filter(tenant=pk).update(plot=plot_obj.id)
+            TenBill.objects.filter(tenant=pk).update(plot=plot_obj.id)
+            TenRent.objects.filter(tenant=pk).update(serv_chg=plot_obj.serv_chg)
+        return JsonResponse({'message': 'Tenant updated successfully'})
+    except Exception as e:
+        print('Failed to update tenant: ', e)
+        return JsonResponse({'message': str(e)}, status=500)
+
+@csrf_exempt
+def delete_tenant(request, pk):
+    if request.method != 'DELETE':
+        return JsonResponse({'message': 'Bad request'}, status=400)
+    try:
+        with transaction.atomic():
+            TenRead.objects.filter(tenant=pk).delete()
+            TenRent.objects.filter(tenant=pk).delete()
+            TenDraft.objects.filter(tenant=pk).delete()
+            TenBill.objects.filter(tenant=pk).delete()
+            Tenant.objects.filter(id=pk).delete()
+        return JsonResponse({'message': 'Tenant deleted successfully'})
+    except Exception as e:
+        print('Failed to delete tenant: ', e)
+        return JsonResponse({'message': str(e)}, status=500)

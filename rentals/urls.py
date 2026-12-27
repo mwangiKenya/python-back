@@ -16,4 +16,6 @@ urlpatterns = [
     path('upload-tendraft/<int:landlord>/', views.upload_draft, name='upload_draft'),
     path('update-single-cur/<int:pk>/', views.update_single_cur, name='update_single_cur'),
     path('shift-readings/<int:landlord>/', views.shift_readings, name='shift_readings'),
+    path('update-tenant/<int:pk>/', views.update_tenant, name='update_tenant'),
+    path('delete-tenant/<int:pk>/', views.delete_tenant, name='delete_tenant'),
 ]
