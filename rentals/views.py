@@ -230,7 +230,7 @@ def download_draft(request, landlord):
     if request.method != 'GET':
         return JsonResponse({'message': 'Bad request'}, status=400)
     START_ROW = 3
-    COLUMNS = {'A': 'tenant__house_no', 'B': 'prev', 'C': None}
+    COLUMNS = {'A': 'tenant__room', 'B': 'prev', 'C': None}
     try:
         fields = [f for f in COLUMNS.values() if f]
         rows = TenDraft.objects.filter(land=landlord).values(*fields)
