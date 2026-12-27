@@ -263,7 +263,7 @@ def upload_draft(request, landlord):
             house = ws[f'{HOUSE_COL}{r}'].value
             cur = ws[f'{CUR_COL}{r}'].value
             if house is not None and cur is not None:
-                TenDraft.objects.filter(land=landlord, tenant__house_no=house).update(cur=cur)
+                TenDraft.objects.filter(land=landlord, tenant__room=house).update(cur=cur)
         return JsonResponse({'message': 'Readings updated'})
     except Exception as e:
         print('Failed to save file: ', e)
