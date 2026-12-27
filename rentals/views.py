@@ -182,7 +182,7 @@ def read_draft(request, landlord):
         return JsonResponse({'message':'Bad request'}, status = 400)
     try:
         result = TenDraft.objects.filter(land = landlord)
-        data = list(result.values('tenant','prev','cur','rate','tenant__fname','tenant__sname'))
+        data = list(result.values('id','tenant','prev','cur','rate','tenant__fname','tenant__sname'))
         return JsonResponse(data, safe=False)
     except Exception as e:
         print('Failed to load draft bills', e)
@@ -199,7 +199,7 @@ def read_live_read(request, landlord):
             bill=RawSQL("bill", ()),
         )
         data = list(result.values(
-            'tenant', 'prev', 'cur', 'usage', 'bill',
+            'id','tenant', 'prev', 'cur', 'usage', 'bill',
             'tenant__fname', 'tenant__sname'
         ))
         return JsonResponse(data, safe=False)
@@ -219,7 +219,7 @@ def read_bills(request, landlord):
             to_pay = RawSQL('to_pay', ()),
             bal = RawSQL('bal', ()),
         )
-        data = list(result.values('tenant','plot','prev','cur','rate','bill','b_cd','to_pay','paid','bal','tenant__fname','tenant__sname'))
+        data = list(result.values('id','tenant','plot','prev','cur','rate','bill','b_cd','to_pay','paid','bal','tenant__fname','tenant__sname'))
         return JsonResponse(data, safe=False)
     except Exception as e:
         print('Failed to load bills: ', e)
