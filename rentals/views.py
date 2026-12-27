@@ -342,3 +342,27 @@ def delete_tenant(request, pk):
     except Exception as e:
         print('Failed to delete tenant: ', e)
         return JsonResponse({'message': str(e)}, status=500)
+
+
+@csrf_exempt
+def generate_bills(request, landlord):
+    if request.method != 'POST':
+        return JsonResponse({'message': 'Bad request'}, status=400)
+    try:
+        body = json.loads(request.body)
+        tenant_ids = body.get('tenants', [])
+        if not tenant_ids:
+            return JsonResponse({'message': 'No tenants selected'}, status=400)
+
+        drafts = TenDraft.objects.filter(land=landlord, tenant_id__in=tenant_ids)
+        updated = 0
+        with transaction.atomic():
+            for d in drafts:
+                updated += TenRead.objects.filter(
+                    land=landlord,
+                    tenant_id=d.tenant_id
+                ).update(prev=d.prev, cur=d.cur)
+
+        return JsonResponse({'message': f'Generated bills for {updated} tenants'})
+    except Exception as e:
+        return JsonResponse({'message': str(e)}, status=500)
