@@ -201,7 +201,7 @@ def read_live_read(request, landlord):
         )
         data = list(result.values(
             'id','tenant', 'prev', 'cur', 'usage', 'bill',
-            'tenant__fname', 'tenant__sname'
+            'tenant__fname', 'tenant__sname', 'tenant__plot__name','tenant__room'
         ))
         return JsonResponse(data, safe=False)
     except Exception as e:
@@ -220,7 +220,7 @@ def read_bills(request, landlord):
             to_pay = RawSQL('to_pay', ()),
             bal = RawSQL('bal', ()),
         )
-        data = list(result.values('id','tenant','plot','prev','cur','rate','bill','b_cd','to_pay','paid','bal','tenant__fname','tenant__sname'))
+        data = list(result.values('id','tenant','plot','prev','cur','rate','bill','b_cd','to_pay','paid','bal','tenant__fname','tenant__sname','tenant__plot__name','tenant__room'))
         return JsonResponse(data, safe=False)
     except Exception as e:
         print('Failed to load bills: ', e)
