@@ -14,7 +14,7 @@ from django.db.models.expressions import RawSQL
 import os, openpyxl
 from django.conf import settings
 import openpyxl
-
+from django.db.models import F
 
 #landlord registration
 @csrf_exempt
@@ -279,4 +279,18 @@ def update_single_cur(request, pk):
         TenDraft.objects.filter(id=pk).update(cur=body.get('cur'))
         return JsonResponse({'message': 'Updated'})
     except Exception as e:
+        return JsonResponse({'message': str(e)}, status=500)
+
+@csrf_exempt
+def shift_readings(request, landlord):
+    if request.method != 'POST':
+        return JsonResponse({'message': 'Bad request'}, status=400)
+    try:
+        updated = TenDraft.objects.filter(land=landlord, cur__isnull=False).update(
+            prev=F('cur'),
+            cur=None,
+        )
+        return JsonResponse({'message': f'Shifted {updated} readings'})
+    except Exception as e:
+        print('Failed to shift readings: ', e)
         return JsonResponse({'message': str(e)}, status=500)

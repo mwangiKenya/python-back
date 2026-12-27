@@ -15,4 +15,5 @@ urlpatterns = [
     path('get-tenread-temp/<int:landlord>/', views.download_draft, name='download_draft'),
     path('upload-tendraft/<int:landlord>/', views.upload_draft, name='upload_draft'),
     path('update-single-cur/<int:pk>/', views.update_single_cur, name='update_single_cur'),
+    path('shift-readings/<int:landlord>/', views.shift_readings, name='shift_readings'),
 ]
