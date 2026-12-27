@@ -396,5 +396,6 @@ def ten_dates(request, landlord):
             )
             return JsonResponse({'message': 'Dates saved'})
         except Exception as e:
+            print('Failed to add dates: ', e)
             return JsonResponse({'message': str(e)}, status=500)
     return JsonResponse({'message': 'Bad request'}, status=400)
