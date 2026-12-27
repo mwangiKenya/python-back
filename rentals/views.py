@@ -10,6 +10,8 @@ import random
 from datetime import timedelta
 from django.utils import timezone
 from rest_framework.response import Response
+from django.db.models.expressions import RawSQL
+
 
 #landlord registration
 @csrf_exempt
@@ -183,18 +185,25 @@ def read_draft(request, landlord):
         print('Failed to load draft bills', e)
         return JsonResponse({'message':'Failed to load draft bills'}, status = 500)
 
-#read live readings
+
 @csrf_exempt
 def read_live_read(request, landlord):
     if request.method != 'GET':
-        return JsonResponse({'message':'Bad Request'}, status = 400)
+        return JsonResponse({'message': 'Bad Request'}, status=400)
     try:
-        result = TenRead.objects.filter(land = landlord)
-        data = list(result.values('tenant','prev','cur','usage','tenant__fname','tenant__sname'))
+        result = TenRead.objects.filter(land=landlord).annotate(
+            usage=RawSQL("usage", ()),
+            bill=RawSQL("bill", ()),
+        )
+        data = list(result.values(
+            'tenant', 'prev', 'cur', 'usage', 'bill',
+            'tenant__fname', 'tenant__sname'
+        ))
         return JsonResponse(data, safe=False)
     except Exception as e:
         print('Failed to load readings: ', e)
-        return JsonResponse({'message':'Failed to load readings'}, status = 500)
+        return JsonResponse({'message': 'Failed to load readings'}, status=500)
+
 
 #read live bills
 @csrf_exempt
