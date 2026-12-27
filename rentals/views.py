@@ -268,3 +268,15 @@ def upload_draft(request, landlord):
     except Exception as e:
         print('Failed to save file: ', e)
         return JsonResponse({'message': str(e)}, status=500)
+
+
+@csrf_exempt
+def update_single_cur(request, pk):
+    if request.method != 'POST':
+        return JsonResponse({'message': 'Bad request'}, status=400)
+    try:
+        body = json.loads(request.body)
+        TenDraft.objects.filter(id=pk).update(cur=body.get('cur'))
+        return JsonResponse({'message': 'Updated'})
+    except Exception as e:
+        return JsonResponse({'message': str(e)}, status=500)

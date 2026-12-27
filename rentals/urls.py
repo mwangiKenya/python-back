@@ -14,4 +14,5 @@ urlpatterns = [
     path('read-ten-live-bill/<int:landlord>/', views.read_bills,name='read_bills'),
     path('get-tenread-temp/<int:landlord>/', views.download_draft, name='download_draft'),
     path('upload-tendraft/<int:landlord>/', views.upload_draft, name='upload_draft'),
+    path('update-single-cur/<int:pk>/', views.update_single_cur, name='update_single_cur'),
 ]
