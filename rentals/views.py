@@ -232,7 +232,7 @@ def read_bills(request, landlord):
 def download_draft(request, landlord):
     if request.method != 'GET':
         return JsonResponse({'message': 'Bad request'}, status=400)
-    START_ROW = 3
+    START_ROW = 2
     COLUMNS = {'A':'tenant__plot__name','B': 'tenant__room', 'C': 'prev', 'D': None}
     try:
         fields = [f for f in COLUMNS.values() if f]
@@ -255,7 +255,7 @@ def download_draft(request, landlord):
 def upload_draft(request, landlord):
     if request.method != 'POST' or 'file' not in request.FILES:
         return JsonResponse({'message': 'Invalid request'}, status=400)
-    START_ROW = 3
+    START_ROW = 2
     HOUSE_COL = 'B'
     CUR_COL = 'D'
     try:
