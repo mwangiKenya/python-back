@@ -244,4 +244,5 @@ def download_draft(request, landlord):
         wb.save(response)
         return response
     except Exception as e:
+        print('Failed to get template: ', e)
         return JsonResponse({'message': str(e)}, status=500)
