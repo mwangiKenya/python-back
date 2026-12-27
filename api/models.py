@@ -286,9 +286,9 @@ class TenRead(models.Model):
     land = models.IntegerField()
     prev = models.IntegerField()
     cur = models.IntegerField()
-    #usage = models.IntegerField(auto_created=True)
+    usage = models.AutoField()
     rate = models.DecimalField(max_digits=10, decimal_places=2)
-    #bill = models.DecimalField(max_digits=10, decimal_places=2)
+    bill = models.AutoField()
 
     class Meta:
         db_table = 'tenread'
