@@ -10,7 +10,11 @@ from datetime import date
 import json
 import secrets
 from api.auth import agency_required
-from .models import read_users, readings, Admin, Billings, Users, BillDates
+from .models import read_users, readings, Admin, Billings, BillDates
+from django.http import JsonResponse, HttpResponse
+from django.conf import settings
+from openpyxl import load_workbook
+import os
 def safe(view):
     @wraps(view)
     def wrapper(request, *args, **kwargs):
@@ -81,3 +85,25 @@ def bill_dates_view(request):
         row.billing, row.due, row.month = billing, due, billing.strftime("%Y-%m")
         row.save()
     return JsonResponse({"id": row.id, "billing": str(row.billing), "due": str(row.due), "month": row.month})
+
+
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+@require_http_methods(["GET"])
+@agency_required
+def download_analytics_excel(request):
+    wb = load_workbook(os.path.join(settings.BASE_DIR, "templates", "summary.xlsx"))
+    sheets = [
+        ("Users", 2, read_users.objects.filter(agency=request.agency).order_by("id"), lambda u: [u.fname, u.sms_name, u.phone, u.metre_num, u.rate, u.group, u.parent]),
+        ("Readings", 2, readings.objects.filter(agency=request.agency).order_by("user_id"), lambda r: [r.user__name, r.prev_sup, r.prev_user, r.cur_sup, r.cur_user]),
+        ("Bills", 2, Billings.objects.filter(agency=request.agency).order_by("user_id"), lambda b: [b.sms_name, b.rate, b.units_used, b.bill, b.b_cd, b.penalty, b.to_pay, b.paid, b.bal]),
+    ]
+    for name, start_row, qs, mapper in sheets:
+        ws = wb[name]
+        for row, obj in enumerate(qs, start_row):
+            for col, val in enumerate(mapper(obj), 1):
+                ws.cell(row, col).value = val
+    response = HttpResponse(content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    response["Content-Disposition"] = 'attachment; filename="analytics.xlsx"'
+    wb.save(response)
+    return response

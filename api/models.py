@@ -175,6 +175,8 @@ class Bowner(models.Model):
     designation = models.CharField(max_length=50)
     password = models.CharField(max_length=250)
     role = models.CharField(max_length=20)
+    otp = models.CharField(max_length=6, null=True, blank=True)
+    otp_expiry = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         db_table = 'bowner'

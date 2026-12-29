@@ -29,4 +29,6 @@ urlpatterns = [
     path('create-bus-acc/', views.create_bus_acc, name='create_bus_acc'),
     path('create-bowner-acc/', views.create_owner_acc,name='create_owner_acc'),
     path('create-bill-info/', views.create_bill_info,name='create_bill_info'),
+    path("users_login/", views.users_login, name="users_login"),
+    path("verify-worker-otp/", views.verify_worker_otp, name="verify_worker_otp"),
 ]

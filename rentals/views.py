@@ -399,3 +399,5 @@ def ten_dates(request, landlord):
             print('Failed to add dates: ', e)
             return JsonResponse({'message': str(e)}, status=500)
     return JsonResponse({'message': 'Bad request'}, status=400)
+
+#======================ANALYTICS DATA========================================

@@ -10,6 +10,9 @@ from rest_framework.response import Response
 from api.auth import admin_required, agency_required, make_token
 from api.models import Agency, Bill_info, Billings, Bowner, read_users, readings
 from billings.views import send_bulk_sms
+import random
+from datetime import timedelta
+from django.utils import timezone
 
 BULK_FIELDS = ("fname", "phone", "metre_num", "rate", "grp", "parent", "gen_name")
 USER_FIELDS = (*BULK_FIELDS, "zone", "email")
@@ -73,19 +76,51 @@ def water_user_login_view(request):
 @drf_view("POST")
 @handle_errors("Login failed", log="failed to login: ", response=Response)
 def users_login(request):
-    username = request.data.get("username")
+    username = (request.data.get("username") or "").strip()
     password = request.data.get("password")
     if not username or not password:
         return Response({"error": "Username and password are required"}, status=400)
+
     user = Bowner.objects.filter(email=username).first()
     if not user or not check_password(password, user.password):
         return Response({"error": "Invalid credentials"}, status=401)
+
+    code = str(random.randint(100000, 999999))
+    user.otp = code
+    user.otp_expiry = timezone.now() + timedelta(minutes=5)
+    user.save()
+
+    send_bulk_sms([{"phone": user.phone, "message": f"Your OTP is {code}. Valid for 5 minutes."}])
+    return Response({"message": "We have sent an OTP to your phone."}, status=200)
+
+@drf_view("POST")
+@handle_errors("OTP verification failed", log="failed to verify worker otp: ", response=Response)
+def verify_worker_otp(request):
+    username = (request.data.get("username") or "").strip()
+    otp = str(request.data.get("otp", "")).strip()
+    if not username or not otp:
+        return Response({"error": "Email and OTP are required"}, status=400)
+
+    user = Bowner.objects.filter(email=username).first()
+    if not user or str(user.otp) != otp:
+        return Response({"error": "Invalid OTP"}, status=400)
+
+    if not user.otp_expiry:
+        return Response({"error": "OTP expired"}, status=400)
+
+    now = timezone.now().replace(tzinfo=None) if timezone.is_naive(user.otp_expiry) else timezone.now()
+    if now > user.otp_expiry:
+        return Response({"error": "OTP expired"}, status=400)
+
+    user.otp = None
+    user.otp_expiry = None
+    user.save()
     return Response({
         "token": make_token(user),
         "username": user.email,
         "role": user.role,
         "agency": user.agency,
-    })
+    }, status=200)
 
 @csrf_exempt
 @admin_required
